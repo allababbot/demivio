@@ -1,15 +1,26 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { page } from '$app/stores';
   import "../app.css";
   import TopBar from "$lib/components/TopBar.svelte";
 
   let showHelp = false;
   let activeHelpTab: "kalkulator" | "rekonsiliasi" | "mutasi-bank" | "ekstraktor" = "kalkulator";
+  let closeBtn: HTMLButtonElement | undefined;
 
   function handleHelpClick() {
     showHelp = true;
+    tick().then(() => closeBtn?.focus());
+  }
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (showHelp && e.key === "Escape") {
+      showHelp = false;
+    }
   }
 </script>
+
+<svelte:window on:keydown={handleKeydown} />
 
 <TopBar onHelpClick={handleHelpClick} home={$page.url.pathname === '/'} />
 
@@ -29,7 +40,7 @@
     <div class="modal" on:click|stopPropagation>
       <div class="modal-header">
         <h2>Cara Menggunakan Demivio</h2>
-        <button class="close-btn" on:click={() => (showHelp = false)}>×</button>
+        <button bind:this={closeBtn} class="close-btn" aria-label="Tutup" on:click={() => (showHelp = false)}>×</button>
       </div>
       <div class="modal-content">
         <div class="help-tabs">

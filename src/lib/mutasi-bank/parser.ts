@@ -1,4 +1,7 @@
 import type { BankDetection, MutationRow, ParsedMutation, ParseMutationOptions } from "./types";
+import { parseAmount, parseCsv } from "$lib/csv";
+
+export { parseAmount, parseCsv, preprocessCsvText } from "$lib/csv";
 
 const BALANCE_TOLERANCE = 0.5;
 
@@ -16,86 +19,6 @@ export function parseBankMutation(text: string, options: ParseMutationOptions = 
   if (bank === "BNI") return parseBni(text, options.openingBalance ?? 0);
   if (bank === "BRI") return parseBri(text);
   throw new Error("Format mutasi bank belum dikenali. Gunakan file mutasi BCA, BNI, atau BRI.");
-}
-
-export function preprocessCsvText(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => {
-      const trimmed = line.trim();
-      if (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length > 2) {
-        if (/,""[^,]/.test(trimmed)) {
-          const inner = trimmed.slice(1, -1);
-          return inner.replace(/""/g, '"');
-        }
-      }
-      return line;
-    })
-    .join("\n");
-}
-
-export function parseCsv(text: string): string[][] {
-  const cleanedText = preprocessCsvText(text);
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < cleanedText.length; i++) {
-    const char = cleanedText[i];
-    if (inQuotes) {
-      if (char === '"') {
-        if (cleanedText[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += char;
-      }
-      continue;
-    }
-
-    if (char === '"') inQuotes = true;
-    else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === "\n") {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (char !== "\r") {
-      field += char;
-    }
-  }
-
-  if (field.length > 0 || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-
-  return rows;
-}
-
-export function parseAmount(value: unknown): number {
-  if (value == null) return 0;
-  const raw = String(value).trim();
-  if (!raw) return 0;
-  const withoutCurrency = raw.replace(/[^0-9,.-]/g, "");
-  const lastComma = withoutCurrency.lastIndexOf(",");
-  const lastDot = withoutCurrency.lastIndexOf(".");
-  let normalized = withoutCurrency;
-
-  if (lastComma > lastDot) {
-    normalized = withoutCurrency.replace(/\./g, "").replace(",", ".");
-  } else {
-    normalized = withoutCurrency.replace(/,/g, "");
-  }
-
-  const parsed = Number.parseFloat(normalized);
-  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 function parseBca(text: string): ParsedMutation {

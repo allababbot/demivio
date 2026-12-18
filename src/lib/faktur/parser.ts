@@ -1,61 +1,7 @@
-// Polyfill for browser APIs missing in Node.js SSR — must run before any dynamic import of pdfjs-dist
-if (typeof DOMMatrix === "undefined") {
-  (globalThis as any).DOMMatrix = class DOMMatrix {
-    a = 1;
-    b = 0;
-    c = 0;
-    d = 1;
-    e = 0;
-    f = 0;
-    constructor(init?: string) {
-      if (init) {
-        const m = init.replace("matrix(", "").replace(")", "").split(",");
-        if (m.length === 6) {
-          this.a = +m[0];
-          this.b = +m[1];
-          this.c = +m[2];
-          this.d = +m[3];
-          this.e = +m[4];
-          this.f = +m[5];
-        }
-      }
-    }
-    multiply(other: any) {
-      return this;
-    }
-    translate(tx: number, ty: number) {
-      this.e = tx;
-      this.f = ty;
-      return this;
-    }
-    scale(sx: number, sy?: number) {
-      this.a = sx;
-      this.d = sy ?? sx;
-      return this;
-    }
-  };
-}
-
-if (typeof btoa === "undefined") {
-  (globalThis as any).btoa = (str: string) => Buffer.from(str, "binary").toString("base64");
-}
-if (typeof atob === "undefined") {
-  (globalThis as any).atob = (str: string) => Buffer.from(str, "base64").toString("binary");
-}
-
 import type { FakturData } from "./types";
 
-// Lazy-load pdfjs-dist only on the client — avoids SSR crash from missing browser APIs
-let _pdfjs: typeof import("pdfjs-dist") | null = null;
-async function getPdfjs() {
-  if (!_pdfjs) {
-    _pdfjs = await import("pdfjs-dist");
-    if (typeof window !== "undefined" || typeof self !== "undefined") {
-      _pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
-    }
-  }
-  return _pdfjs;
-}
+export const hasFakturContent = (data: FakturData): boolean =>
+  Boolean(data?.header?.nomor_seri?.trim()) || (data?.barang_jasa?.length ?? 0) > 0;
 
 export const parseFakturText = (text: string): FakturData => {
   const data: FakturData = {
@@ -97,24 +43,58 @@ export const parseFakturText = (text: string): FakturData => {
   const refLine = lines.find((l) => l.includes("(Referensi:"));
   if (refLine) data.header.referensi = refLine.replace("(Referensi:", "").replace(")", "").trim();
 
-  // Penjual
-  const pkpIdx = lines.findIndex((l) => l.includes("Pengusaha Kena Pajak:"));
+  // Penjual & Pembeli — cari field berdasarkan label dalam jendela terbatas
+  // setelah marker, bukan posisi tetap (alamat bisa wrap ke jumlah baris berbeda).
+  const pkpIdx = lines.findIndex((l) => l.includes("Pengusaha Kena Pajak"));
+  const pembeliIdx = lines.findIndex((l) => l.includes("Pembeli Barang Kena Pajak"));
+
+  const isLabelLine = (line: string, label: string): boolean => {
+    if (!line.toLowerCase().startsWith(label.toLowerCase())) return false;
+    const next = line[label.length];
+    return next === undefined || next === ":" || /\s/.test(next);
+  };
+  const stripLabel = (line: string, label: string): string =>
+    line.slice(label.length).replace(/^\s*:\s*/, "").trim();
+  const findFieldIdx = (from: number, to: number, label: string): number => {
+    for (let i = from; i < to && i < lines.length; i++) {
+      if (isLabelLine(lines[i], label)) return i;
+    }
+    return -1;
+  };
+  const fieldValue = (from: number, to: number, label: string): string => {
+    const idx = findFieldIdx(from, to, label);
+    return idx === -1 ? "" : stripLabel(lines[idx], label);
+  };
+  const alamatValue = (from: number, to: number): string => {
+    const idx = findFieldIdx(from, to, "Alamat");
+    if (idx === -1) return "";
+    const parts = [stripLabel(lines[idx], "Alamat")];
+    for (let i = idx + 1; i < to && i < lines.length; i++) {
+      if (["NPWP", "NIK", "Nomor Paspor", "Identitas Lain", "Email"].some((l) => isLabelLine(lines[i], l))) break;
+      parts.push(lines[i]);
+    }
+    return parts.filter((p) => p !== "").join(" ").trim();
+  };
+
   if (pkpIdx !== -1) {
-    data.penjual.nama = lines[pkpIdx + 1]?.replace("Nama :", "").trim() || "";
-    data.penjual.alamat = lines[pkpIdx + 2]?.replace("Alamat :", "").trim() + " " + (lines[pkpIdx + 3] || "");
-    data.penjual.npwp = lines[pkpIdx + 4]?.replace("NPWP :", "").trim() || "";
+    const from = pkpIdx + 1;
+    const to = pembeliIdx > pkpIdx ? pembeliIdx : Math.min(lines.length, pkpIdx + 16);
+    data.penjual.nama = fieldValue(from, to, "Nama");
+    data.penjual.alamat = alamatValue(from, to);
+    data.penjual.npwp = fieldValue(from, to, "NPWP");
   }
 
-  // Pembeli
-  const pembeliIdx = lines.findIndex((l) => l.includes("Pembeli Barang Kena Pajak/Penerima Jasa Kena Pajak:"));
   if (pembeliIdx !== -1) {
-    data.pembeli.nama = lines[pembeliIdx + 1]?.replace("Nama :", "").trim() || "";
-    data.pembeli.alamat = lines[pembeliIdx + 2]?.replace("Alamat :", "").trim() + " " + (lines[pembeliIdx + 3] || "");
-    data.pembeli.npwp = lines[pembeliIdx + 4]?.replace("NPWP :", "").trim() || "";
-    data.pembeli.nik = lines[pembeliIdx + 5]?.replace("NIK :", "").trim() || "";
-    data.pembeli.nomor_paspor = lines[pembeliIdx + 6]?.replace("Nomor Paspor :", "").trim() || "";
-    data.pembeli.identitas_lain = lines[pembeliIdx + 7]?.replace("Identitas Lain :", "").trim() || "";
-    data.pembeli.email = lines[pembeliIdx + 8]?.replace("Email:", "").trim() || "";
+    const from = pembeliIdx + 1;
+    const tableIdx = lines.findIndex((l, i) => i > pembeliIdx && (l === "No." || l === "No"));
+    const to = tableIdx !== -1 ? tableIdx : Math.min(lines.length, pembeliIdx + 21);
+    data.pembeli.nama = fieldValue(from, to, "Nama");
+    data.pembeli.alamat = alamatValue(from, to);
+    data.pembeli.npwp = fieldValue(from, to, "NPWP");
+    data.pembeli.nik = fieldValue(from, to, "NIK");
+    data.pembeli.nomor_paspor = fieldValue(from, to, "Nomor Paspor");
+    data.pembeli.identitas_lain = fieldValue(from, to, "Identitas Lain");
+    data.pembeli.email = fieldValue(from, to, "Email");
   }
 
   // Helper to extract values robustly (handles same-line or next-line values)
@@ -298,18 +278,4 @@ export const parseFakturText = (text: string): FakturData => {
   }
 
   return data;
-};
-
-export const extractPdfTextLocal = async (file: File): Promise<string> => {
-  const pdfjsLib = await getPdfjs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  let fullText = "";
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const strings = (content.items as { str: string }[]).map((item) => item.str);
-    fullText += strings.join("\n") + "\n";
-  }
-  return fullText;
 };

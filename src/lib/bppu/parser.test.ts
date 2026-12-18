@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseBppuText } from './parser';
+import { parseBppuText, hasBppuContent } from './parser';
+import { parseFakturText, hasFakturContent } from '../faktur/parser';
+import { detectPdfKind } from '$lib/pdf';
 
 // Mock pdfjs-dist since it fails in Node environment during Vitest
 vi.mock('pdfjs-dist', () => ({
@@ -56,5 +58,25 @@ C.5 Penandatangan : Direktur
     expect(op.dpp).toBe('10.000.000');
     expect(op.tarif_persen).toBe('5%');
     expect(op.pajak_penghasilan).toBe('500.000');
+  });
+
+  it('hasBppuContent true untuk BPPU valid dan false untuk teks kosong', () => {
+    const mockText = `
+PEMUNGUTAN
+01.01.01.01.01.01.01
+01-2026
+Normal
+Selesai
+`;
+    expect(hasBppuContent(parseBppuText(mockText))).toBe(true);
+    expect(hasBppuContent(parseBppuText(''))).toBe(false);
+    expect(hasFakturContent(parseFakturText('Kode dan Nomor Seri Faktur Pajak: 010.000-26.12345678'))).toBe(true);
+    expect(hasFakturContent(parseFakturText(''))).toBe(false);
+  });
+
+  it('detectPdfKind mengenali faktur, bppu, dan teks lain', () => {
+    expect(detectPdfKind('Kode dan Nomor Seri Faktur Pajak: 010.000-26.12345678')).toBe('faktur');
+    expect(detectPdfKind('PEMUNGUTAN\n01.01.01.01.01.01.01')).toBe('bppu');
+    expect(detectPdfKind('dokumen lain')).toBeNull();
   });
 });

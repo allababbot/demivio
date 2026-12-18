@@ -94,7 +94,3 @@ export const toExcelRows = (data: FakturData, fileName: string): any[][] => {
   return [headers, ...rows];
 };
 
-export const toCSV = (data: FakturData, fileName: string): string => {
-  const rows = toExcelRows(data, fileName);
-  return rows.map(row => row.map(cell => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-};

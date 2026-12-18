@@ -29,24 +29,16 @@ Mengubah raw data mutasi rekening bank menjadi file Excel standar yang siap dian
 - **Validasi saldo** — menghitung ulang saldo BCA/BRI baris demi baris dan menandai baris yang selisih. Untuk BNI, saldo dihitung dari saldo awal manual.
 - **Export Excel** — unduh per file atau gabungkan banyak file dalam satu workbook.
 
-### 4. Faktur Extractor
+### 4. Ekstraktor (BPPU & Faktur)
 
-Mengekstrak data terstruktur dari file PDF Faktur Pajak (e-Faktur DJP).
+Mengekstrak data terstruktur dari file PDF dokumen pajak: Bukti Pemotongan/Pemungutan Unifikasi (BPPU) Coretax dan Faktur Pajak (e-Faktur DJP) dalam satu alat.
 
+- **Dua format, satu alat** — format dokumen dipilih manual atau terdeteksi otomatis dari isi PDF. URL lama `/bppu` dan `/faktur` dialihkan (redirect) ke `/ekstraktor` dengan format yang sesuai sudah terpilih.
 - **Multi-file** — proses banyak PDF sekaligus dengan drag & drop.
-- **Ekstraksi lengkap** — mengambil data penjual, pembeli, nomor seri, tanggal, referensi, dan seluruh baris barang/jasa beserta kode, nama, kuantitas, satuan, harga jual, dan total harga jual.
-- **Nama barang multi-baris** — menangani nama barang/jasa yang terpotong (word-wrap) di PDF.
-- **Export Excel** — satu baris per barang/jasa, termasuk metadata faktur (DPP, PPN, PPnBM). Format tanggal dikonversi otomatis ke DD/MM/YYYY saat export.
-- **Export semua sekaligus** — gabungkan hasil dari banyak PDF ke satu file Excel.
-
-### 5. BPPU Extractor
-
-Mengekstrak data terstruktur dari file PDF Bukti Pemotongan/Pemungutan Unifikasi (BPPU) Coretax.
-
-- **Multi-file** — proses banyak PDF sekaligus dengan drag & drop.
-- **Ekstraksi lengkap** — mengambil identitas penerima, pemotong, objek pajak (kode, DPP, tarif, PPh), dan dokumen dasar.
-- **Export Excel** — satu baris per objek pajak, termasuk metadata bukti potong.
-- **Export semua sekaligus** — gabungkan hasil dari banyak PDF ke satu file Excel.
+- **Ekstraksi Faktur lengkap** — mengambil data penjual, pembeli, nomor seri, tanggal, referensi, dan seluruh baris barang/jasa beserta kode, nama, kuantitas, satuan, harga jual, dan total harga jual, termasuk nama barang multi-baris (word-wrap) di PDF.
+- **Ekstraksi BPPU lengkap** — mengambil identitas penerima, pemotong, objek pajak (kode, DPP, tarif, PPh), dan dokumen dasar.
+- **Export Excel** — untuk Faktur: satu baris per barang/jasa termasuk metadata faktur (DPP, PPN, PPnBM), tanggal dikonversi otomatis ke DD/MM/YYYY saat export. Untuk BPPU: satu baris per objek pajak termasuk metadata bukti potong.
+- **Export semua sekaligus** — gabungkan hasil dari banyak PDF ke satu file Excel, atau unduh per file.
 
 ## Cara Menggunakan
 
@@ -71,17 +63,12 @@ Mengekstrak data terstruktur dari file PDF Bukti Pemotongan/Pemungutan Unifikasi
 3. Untuk file **BNI**, masukkan **Saldo Awal** agar saldo berjalan dapat dihitung.
 4. Klik **Excel File Ini** untuk mengunduh satu file, atau **Export Semua Excel** untuk workbook gabungan.
 
-### Faktur Extractor
+### Ekstraktor (BPPU & Faktur)
 
-1. Drag & drop atau pilih satu atau lebih file **PDF e-Faktur**.
-2. Klik **Ekstrak** — hasil tampil per tab untuk setiap file.
-3. Periksa data barang/jasa, lalu klik **Excel** untuk mengunduh per file atau **Export Semua Excel** untuk menggabungkan semuanya.
-
-### BPPU Extractor
-
-1. Drag & drop atau pilih satu atau lebih file **PDF BPPU Coretax**.
-2. Klik **Ekstrak** — hasil tampil per tab untuk setiap file.
-3. Periksa data objek pajak, lalu klik **Excel** untuk mengunduh per file atau **Export Semua Excel** untuk menggabungkan semuanya.
+1. Pilih **format dokumen** (BPPU atau Faktur Pajak) — atau biarkan sistem mendeteksinya otomatis dari isi PDF. URL lama `/bppu` dan `/faktur` membuka halaman ini dengan format yang sudah terpilih.
+2. Drag & drop atau pilih satu atau lebih file **PDF BPPU Coretax** atau **PDF e-Faktur**.
+3. Klik **Ekstrak** — hasil tampil per tab untuk setiap file.
+4. Periksa hasil ekstraksi, lalu klik **Excel** untuk mengunduh per file atau **Export Semua Excel** untuk menggabungkan semuanya.
 
 ## Teknologi
 
@@ -92,18 +79,10 @@ Mengekstrak data terstruktur dari file PDF Bukti Pemotongan/Pemungutan Unifikasi
 - **Decimal.js** — kalkulasi finansial presisi tinggi
 - **SheetJS (xlsx)** — export Excel
 - **IndexedDB** — caching hasil simulasi di browser
-- **@vercel/analytics** — analytics
 
 ## Menjalankan Secara Lokal
 
 ```bash
 pnpm install
 pnpm dev
-```
-
-atau dengan npm:
-
-```bash
-npm install
-npm run dev
 ```

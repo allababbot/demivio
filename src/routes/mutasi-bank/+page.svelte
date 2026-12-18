@@ -35,6 +35,13 @@
     expandedRows = new Set<number>();
   }
 
+  let previewPage = 1;
+  const previewPageSize = 100;
+
+  $: if (activeId || entries) {
+    previewPage = 1;
+  }
+
   function toggleRowExpand(index: number) {
     const next = new Set(expandedRows);
     if (next.has(index)) {
@@ -49,6 +56,9 @@
   $: if (!activeId && entries.length > 0) activeId = validEntries[0]?.id ?? entries[0]?.id ?? "";
   $: activeEntry = entries.find((entry) => entry.id === activeId) ?? validEntries[0] ?? entries[0];
   $: activeSummary = activeEntry?.parsed ? summarize(activeEntry.parsed) : null;
+  $: previewTotalPages = activeEntry?.parsed ? Math.max(1, Math.ceil(activeEntry.parsed.rows.length / previewPageSize)) : 1;
+  $: pagedPreviewRows = activeEntry?.parsed ? activeEntry.parsed.rows.slice((previewPage - 1) * previewPageSize, previewPage * previewPageSize) : [];
+  $: if (previewPage > previewTotalPages) previewPage = previewTotalPages;
 
   function handleFiles(fs: FileList | null) {
     if (!fs || fs.length === 0) return;
@@ -155,6 +165,15 @@
 
   async function readFileAsText(file: File): Promise<string> {
     const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    const isZip = bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+    const isOle = bytes.length >= 4 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0;
+    if (isZip || isOle) {
+      const workbook = XLSX.read(bytes, { type: "array" });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = sheetName ? workbook.Sheets[sheetName] : undefined;
+      return sheet ? XLSX.utils.sheet_to_csv(sheet) : "";
+    }
     return new TextDecoder("iso-8859-1").decode(buffer);
   }
 
@@ -402,14 +421,14 @@
                     </tr>
                   </thead>
                   <tbody>
-                    {#each activeEntry.parsed.rows as row, i (i)}
+                    {#each pagedPreviewRows as row, i}
                       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                       <!-- svelte-ignore a11y_click_events_have_key_events -->
                       <tr
                         class="table-row-clickable"
                         class:mismatch={row.status === "mismatch"}
-                        class:expanded={expandedRows.has(i)}
-                        on:click={() => toggleRowExpand(i)}
+                        class:expanded={expandedRows.has((previewPage - 1) * previewPageSize + i)}
+                        on:click={() => toggleRowExpand((previewPage - 1) * previewPageSize + i)}
                       >
                         <td class="keterangan-cell">{row.keterangan}</td>
                         <td class="mono">{row.tanggal}</td>
@@ -422,6 +441,15 @@
                   </tbody>
                 </table>
               </div>
+              {#if previewTotalPages > 1}
+                <div class="pagination-bar">
+                  <span class="pagination-info">Halaman {previewPage} dari {previewTotalPages}</span>
+                  <div class="pagination-actions">
+                    <button class="btn btn-outline btn-sm" disabled={previewPage === 1} on:click={() => previewPage--}>Sebelumnya</button>
+                    <button class="btn btn-outline btn-sm" disabled={previewPage === previewTotalPages} on:click={() => previewPage++}>Berikutnya</button>
+                  </div>
+                </div>
+              {/if}
             {/if}
           </main>
         </div>
@@ -635,6 +663,11 @@
   .status-pill.mismatch { background: oklch(65% 0.2 25 / 0.1); color: oklch(45% 0.2 25); }
   .status-pill.manual { background: oklch(62% 0.16 245 / 0.1); color: oklch(45% 0.16 245); }
   .error-state { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border-radius: var(--radius-sm); background: oklch(65% 0.2 25 / 0.08); color: oklch(45% 0.2 25); border: 1px solid oklch(65% 0.2 25 / 0.25); }
+
+  .pagination-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .pagination-info { font-size: var(--text-sm); color: var(--text-muted); }
+  .pagination-actions { display: flex; gap: var(--space-2); }
+  .pagination-actions .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }

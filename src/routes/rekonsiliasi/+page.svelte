@@ -2,42 +2,9 @@
 
   import { browser } from "$app/environment";
   import * as XLSX from "xlsx";
-
-  // ── Types ────────────────────────────────────────────────────────────────
-  interface CoretaxRow {
-    npwp: string;
-    nama: string;
-    noFaktur: string;
-    tanggal: string;
-    dpp: number;
-    dppNilaiLain: number;
-    ppn: number;
-    referensi: string;
-  }
-  interface AppRow {
-    noFakturApp: string;
-    referensi: string;
-    dpp: number;
-    ppn: number;
-  }
-  interface RekonRow {
-    referensi: string;
-    // Coretax
-    npwp: string;
-    nama: string;
-    noFaktur: string;
-    tanggal: string;
-    dppCoretax: number | null;
-    dppNilaiLainCoretax: number | null;
-    ppnCoretax: number | null;
-    // App
-    noFakturApp: string;
-    dppApp: number | null;
-    ppnApp: number | null;
-    // Difference
-    selisihDpp: number;
-    selisihPpn: number;
-  }
+  import Decimal from "decimal.js";
+  import { isDiffRow, parseApp, parseCoretax, reconcile, spreadsheetToCsv } from "$lib/rekonsiliasi/parser";
+  import type { AppRow, CoretaxRow, RekonRow } from "$lib/rekonsiliasi/parser";
 
   // ── State ────────────────────────────────────────────────────────────────
   let coretaxFile: File | null = null;
@@ -91,6 +58,13 @@
   let sortCol: SortCol = "referensi";
   let sortDir: "asc" | "desc" = "asc";
 
+  let currentPage = 1;
+  const pageSize = 50;
+
+  $: if (filterText || filterType || sortCol || sortDir || rekonRows) {
+    currentPage = 1;
+  }
+
   function toggleSort(col: SortCol) {
     if (sortCol === col) sortDir = sortDir === "asc" ? "desc" : "asc";
     else {
@@ -99,9 +73,9 @@
     }
   }
 
-  function sortVal(row: RekonRow, col: SortCol): number | string {
+  function sortVal(row: RekonRow, col: SortCol): number | string | Decimal | null {
     if (col === "referensi") return row.referensi;
-    return row[col] ?? -Infinity;
+    return row[col];
   }
 
   $: filteredRows = (() => {
@@ -115,7 +89,7 @@
 
     // quick-filter chip
     if (filterType === "diff")
-      rows = rows.filter((r) => r.selisihDpp !== 0 || r.selisihPpn !== 0);
+      rows = rows.filter((r) => isDiffRow(r));
     else if (filterType === "onlyCt")
       rows = rows.filter((r) => r.dppCoretax !== null && r.dppApp === null);
     else if (filterType === "onlyApp")
@@ -127,236 +101,57 @@
       const bv = sortVal(b, sortCol);
       if (typeof av === "string" && typeof bv === "string")
         return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
-      const an = av as number,
-        bn = bv as number;
-      return sortDir === "asc" ? an - bn : bn - an;
+      const an = av instanceof Decimal ? av : null;
+      const bn = bv instanceof Decimal ? bv : null;
+      if (an && bn) {
+        const cmp = an.comparedTo(bn);
+        return sortDir === "asc" ? cmp : -cmp;
+      }
+      if (an) return sortDir === "asc" ? 1 : -1;
+      if (bn) return sortDir === "asc" ? -1 : 1;
+      return 0;
     });
 
     return rows;
   })();
 
-  // ── CSV helpers ──────────────────────────────────────────────────────────
-  function detectDelimiter(line: string): string {
-    return (line.match(/;/g) || []).length >= (line.match(/,/g) || []).length
-      ? ";"
-      : ",";
-  }
-
-  function parseNum(s: string): number {
-    if (!s) return 0;
-    const cleaned = s.trim().replace(/\./g, "").replace(",", ".");
-    const n = parseFloat(cleaned);
-    return isNaN(n) ? 0 : n;
-  }
-
-  function splitLine(line: string, delim: string): string[] {
-    const result: string[] = [];
-    let cur = "";
-    let inQuote = false;
-    for (const ch of line) {
-      if (ch === '"') {
-        inQuote = !inQuote;
-      } else if (ch === delim && !inQuote) {
-        result.push(cur.trim());
-        cur = "";
-      } else {
-        cur += ch;
-      }
-    }
-    result.push(cur.trim());
-    return result;
-  }
-
-  function matchHeader(headers: string[], candidates: string[]): number {
-    const norm = headers.map((h) => h.toLowerCase().replace(/[^a-z0-9]/g, ""));
-    for (const c of candidates) {
-      const idx = norm.indexOf(c.toLowerCase().replace(/[^a-z0-9]/g, ""));
-      if (idx !== -1) return idx;
-    }
-    return -1;
-  }
-
-  // ── Parsers ──────────────────────────────────────────────────────────────
-  function parseCoretax(text: string): { rows: CoretaxRow[]; error: string } {
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2)
-      return { rows: [], error: "File kosong atau tidak valid." };
-    const delim = detectDelimiter(lines[0]);
-    const headers = splitLine(lines[0], delim);
-    const iNpwp = matchHeader(headers, ["npwppembeli", "npwp"]);
-    const iNama = matchHeader(headers, ["namapembeli", "nama"]);
-    const iNoFak = matchHeader(headers, ["nofaktur", "faktur", "nomorfaktur"]);
-    const iTgl = matchHeader(headers, ["tanggal", "date"]);
-    const iDpp = matchHeader(headers, ["dpp"]);
-    const iDppNL = matchHeader(headers, ["dppnilailain", "nilailain"]);
-    const iPpn = matchHeader(headers, ["ppn"]);
-    const iRef = matchHeader(headers, [
-      "referensi",
-      "referens",
-      "reference",
-      "ref",
-    ]);
-    if (iRef === -1)
-      return { rows: [], error: 'Kolom "Referensi" tidak ditemukan.' };
-    if (iDpp === -1) return { rows: [], error: 'Kolom "DPP" tidak ditemukan.' };
-    if (iPpn === -1) return { rows: [], error: 'Kolom "PPN" tidak ditemukan.' };
-    const rows: CoretaxRow[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cols = splitLine(lines[i], delim);
-      const ref = cols[iRef] ?? "";
-      if (!ref) continue;
-      rows.push({
-        npwp: iNpwp !== -1 ? (cols[iNpwp] ?? "") : "",
-        nama: iNama !== -1 ? (cols[iNama] ?? "") : "",
-        noFaktur: iNoFak !== -1 ? (cols[iNoFak] ?? "") : "",
-        tanggal: iTgl !== -1 ? (cols[iTgl] ?? "") : "",
-        dpp: parseNum(cols[iDpp] ?? ""),
-        dppNilaiLain: iDppNL !== -1 ? parseNum(cols[iDppNL] ?? "") : 0,
-        ppn: parseNum(cols[iPpn] ?? ""),
-        referensi: ref,
-      });
-    }
-    return { rows, error: "" };
-  }
-
-  function parseApp(text: string): { rows: AppRow[]; error: string } {
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length < 2)
-      return { rows: [], error: "File kosong atau tidak valid." };
-    const delim = detectDelimiter(lines[0]);
-    const headers = splitLine(lines[0], delim);
-    const iNoFak = matchHeader(headers, [
-      "nofakturapp",
-      "nofaktur",
-      "faktur",
-      "nomorfaktur",
-    ]);
-    const iRef = matchHeader(headers, [
-      "referensi",
-      "referens",
-      "reference",
-      "ref",
-    ]);
-    const iDpp = matchHeader(headers, ["dpp"]);
-    const iPpn = matchHeader(headers, ["ppn"]);
-    if (iRef === -1)
-      return { rows: [], error: 'Kolom "Referensi" tidak ditemukan.' };
-    if (iDpp === -1) return { rows: [], error: 'Kolom "DPP" tidak ditemukan.' };
-    if (iPpn === -1) return { rows: [], error: 'Kolom "PPN" tidak ditemukan.' };
-    const rows: AppRow[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cols = splitLine(lines[i], delim);
-      const ref = cols[iRef] ?? "";
-      if (!ref) continue;
-      rows.push({
-        noFakturApp: iNoFak !== -1 ? (cols[iNoFak] ?? "") : "",
-        referensi: ref,
-        dpp: parseNum(cols[iDpp] ?? ""),
-        ppn: parseNum(cols[iPpn] ?? ""),
-      });
-    }
-    return { rows, error: "" };
-  }
-
-  // ── Reconciliation ────────────────────────────────────────────────────────
-  function reconcile(ct: CoretaxRow[], app: AppRow[]): RekonRow[] {
-    const ctMap = new Map<
-      string,
-      {
-        dpp: number;
-        ppn: number;
-        dppNL: number;
-        npwps: Set<string>;
-        namas: Set<string>;
-        noFakturs: Set<string>;
-        tanggals: Set<string>;
-      }
-    >();
-    for (const r of ct) {
-      let e = ctMap.get(r.referensi);
-      if (!e) {
-        e = {
-          dpp: 0,
-          ppn: 0,
-          dppNL: 0,
-          npwps: new Set(),
-          namas: new Set(),
-          noFakturs: new Set(),
-          tanggals: new Set(),
-        };
-        ctMap.set(r.referensi, e);
-      }
-      e.dpp += r.dpp;
-      e.ppn += r.ppn;
-      e.dppNL += r.dppNilaiLain;
-      if (r.npwp) e.npwps.add(r.npwp);
-      if (r.nama) e.namas.add(r.nama);
-      if (r.noFaktur) e.noFakturs.add(r.noFaktur);
-      if (r.tanggal) e.tanggals.add(r.tanggal);
-    }
-
-    const appMap = new Map<
-      string,
-      { dpp: number; ppn: number; noFakturs: Set<string> }
-    >();
-    for (const r of app) {
-      let e = appMap.get(r.referensi);
-      if (!e) {
-        e = { dpp: 0, ppn: 0, noFakturs: new Set() };
-        appMap.set(r.referensi, e);
-      }
-      e.dpp += r.dpp;
-      e.ppn += r.ppn;
-      if (r.noFakturApp) e.noFakturs.add(r.noFakturApp);
-    }
-
-    const allKeys = new Set([...ctMap.keys(), ...appMap.keys()]);
-    const rows: RekonRow[] = [];
-    for (const key of allKeys) {
-      const ctVal = ctMap.get(key);
-      const appVal = appMap.get(key);
-
-      rows.push({
-        referensi: key,
-        npwp: Array.from(ctVal?.npwps || []).join(", "),
-        nama: Array.from(ctVal?.namas || []).join(", "),
-        noFaktur: Array.from(ctVal?.noFakturs || []).join(", "),
-        tanggal: Array.from(ctVal?.tanggals || []).join(", "),
-        dppCoretax: ctVal?.dpp ?? null,
-        dppNilaiLainCoretax: ctVal?.dppNL ?? null,
-        ppnCoretax: ctVal?.ppn ?? null,
-
-        noFakturApp: Array.from(appVal?.noFakturs || []).join(", "),
-        dppApp: appVal?.dpp ?? null,
-        ppnApp: appVal?.ppn ?? null,
-
-        selisihDpp: (ctVal?.dpp ?? 0) - (appVal?.dpp ?? 0),
-        selisihPpn: (ctVal?.ppn ?? 0) - (appVal?.ppn ?? 0),
-      });
-    }
-    rows.sort((a, b) => a.referensi.localeCompare(b.referensi));
-    return rows;
-  }
+  $: totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  $: pagedRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  $: if (currentPage > totalPages) currentPage = totalPages;
 
   // ── File handlers ─────────────────────────────────────────────────────────
+  async function fileToText(file: File): Promise<string> {
+    const lowerName = file.name.toLowerCase();
+    const isSpreadsheet =
+      lowerName.endsWith(".xlsx") ||
+      lowerName.endsWith(".xls") ||
+      file.type.includes("spreadsheet") ||
+      file.type === "application/vnd.ms-excel" ||
+      file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    if (isSpreadsheet) {
+      const buffer = await file.arrayBuffer();
+      return spreadsheetToCsv(buffer);
+    }
+    return file.text();
+  }
+
   async function loadCoretax(file: File) {
     coretaxFile = file;
     coretaxError = "";
     coretaxProcessing = true;
     await new Promise((r) => setTimeout(r, 16)); // yield for UI update
-    const text = await file.text();
-    const result = parseCoretax(text);
-    coretaxProcessing = false;
-    if (result.error) {
-      coretaxError = result.error;
+    try {
+      const text = await fileToText(file);
+      const result = parseCoretax(text);
+      if (result.error) {
+        coretaxError = result.error;
+        coretaxRows = [];
+      } else coretaxRows = result.rows;
+    } catch (err) {
+      coretaxError = err instanceof Error ? err.message : String(err);
       coretaxRows = [];
-    } else coretaxRows = result.rows;
+    }
+    coretaxProcessing = false;
     rekonRows = reconcile(coretaxRows, appRows);
   }
 
@@ -365,13 +160,18 @@
     appError = "";
     appProcessing = true;
     await new Promise((r) => setTimeout(r, 16));
-    const text = await file.text();
-    const result = parseApp(text);
-    appProcessing = false;
-    if (result.error) {
-      appError = result.error;
+    try {
+      const text = await fileToText(file);
+      const result = parseApp(text);
+      if (result.error) {
+        appError = result.error;
+        appRows = [];
+      } else appRows = result.rows;
+    } catch (err) {
+      appError = err instanceof Error ? err.message : String(err);
       appRows = [];
-    } else appRows = result.rows;
+    }
+    appProcessing = false;
     rekonRows = reconcile(coretaxRows, appRows);
   }
 
@@ -422,29 +222,25 @@
   }
 
   // ── Formatting ────────────────────────────────────────────────────────────
-  function fmt(n: number | null): string {
+  function fmt(n: Decimal | null): string {
     if (n === null) return "—";
-    return n.toLocaleString("id-ID", {
+    return n.toNumber().toLocaleString("id-ID", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     });
   }
-  function fmtSelisih(n: number): string {
-    return n.toLocaleString("id-ID", {
+  function fmtSelisih(n: Decimal): string {
+    return n.toNumber().toLocaleString("id-ID", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     });
   }
 
   // ── Summary stats ─────────────────────────────────────────────────────────
-  $: totalSelisihDpp = rekonRows.reduce((s, r) => s + r.selisihDpp, 0);
-  $: totalSelisihPpn = rekonRows.reduce((s, r) => s + r.selisihPpn, 0);
-  $: rowsWithDiff = rekonRows.filter(
-    (r) => r.selisihDpp !== 0 || r.selisihPpn !== 0,
-  );
-  $: rowsMatch = rekonRows.filter(
-    (r) => r.selisihDpp === 0 && r.selisihPpn === 0,
-  );
+  $: totalSelisihDpp = rekonRows.reduce((s, r) => s.plus(r.selisihDpp), new Decimal(0));
+  $: totalSelisihPpn = rekonRows.reduce((s, r) => s.plus(r.selisihPpn), new Decimal(0));
+  $: rowsWithDiff = rekonRows.filter((r) => isDiffRow(r));
+  $: rowsMatch = rekonRows.filter((r) => !isDiffRow(r));
 
   // ── Export ────────────────────────────────────────────────────────────────
   function exportExcel() {
@@ -470,14 +266,14 @@
       r.nama,
       r.noFaktur,
       r.tanggal,
-      r.dppCoretax ?? 0,
-      r.dppNilaiLainCoretax ?? 0,
-      r.ppnCoretax ?? 0,
+      r.dppCoretax?.toNumber() ?? 0,
+      r.dppNilaiLainCoretax?.toNumber() ?? 0,
+      r.ppnCoretax?.toNumber() ?? 0,
       r.noFakturApp,
-      r.dppApp ?? 0,
-      r.ppnApp ?? 0,
-      r.selisihDpp,
-      r.selisihPpn,
+      r.dppApp?.toNumber() ?? 0,
+      r.ppnApp?.toNumber() ?? 0,
+      r.selisihDpp.toNumber(),
+      r.selisihPpn.toNumber(),
     ]);
 
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
@@ -578,7 +374,7 @@
           <input
             id="coretax-input"
             type="file"
-            accept=".csv,.txt"
+            accept=".csv,.txt,.xlsx,.xls"
             on:change={onCoretaxInput}
             class="file-input"
           />
@@ -674,7 +470,7 @@
           <input
             id="app-input"
             type="file"
-            accept=".csv,.txt"
+            accept=".csv,.txt,.xlsx,.xls"
             on:change={onAppInput}
             class="file-input"
           />
@@ -702,13 +498,13 @@
         </div>
         <div class="stat-pill total-diff">
           <span class="stat-label">Total selisih DPP</span>
-          <span class="stat-value" class:negative={totalSelisihDpp < 0}
+          <span class="stat-value" class:negative={totalSelisihDpp.lessThan(0)}
             >{fmtSelisih(totalSelisihDpp)}</span
           >
         </div>
         <div class="stat-pill total-diff">
           <span class="stat-label">Total selisih PPN</span>
-          <span class="stat-value" class:negative={totalSelisihPpn < 0}
+          <span class="stat-value" class:negative={totalSelisihPpn.lessThan(0)}
             >{fmtSelisih(totalSelisihPpn)}</span
           >
         </div>
@@ -940,11 +736,11 @@
                   ></tr
                 >
               {/if}
-              {#each filteredRows as row}
+              {#each pagedRows as row}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <tr
-                  class:row-diff={row.selisihDpp !== 0 || row.selisihPpn !== 0}
+                  class:row-diff={isDiffRow(row)}
                   on:click={() => openDetails(row)}
                   style="cursor: pointer;"
                 >
@@ -1005,12 +801,12 @@
                   <td class="num-col">{fmt(row.ppnApp)}</td>
                   <td
                     class="num-col selisih-cell"
-                    class:selisih-nonzero={row.selisihDpp !== 0}
+                    class:selisih-nonzero={!row.selisihDpp.isZero()}
                     >{fmtSelisih(row.selisihDpp)}</td
                   >
                   <td
                     class="num-col selisih-cell"
-                    class:selisih-nonzero={row.selisihPpn !== 0}
+                    class:selisih-nonzero={!row.selisihPpn.isZero()}
                     >{fmtSelisih(row.selisihPpn)}</td
                   >
                 </tr>
@@ -1018,6 +814,25 @@
             </tbody>
           </table>
         </div>
+        {#if totalPages > 1}
+          <footer class="table-footer pagination-bar">
+            <div class="pagination-info">
+              Halaman <span class="current">{currentPage}</span> dari <span class="total">{totalPages}</span>
+            </div>
+            <div class="pagination-actions">
+              <button
+                class="btn btn-outline btn-sm"
+                disabled={currentPage === 1}
+                on:click={() => currentPage--}>Sebelumnya</button
+              >
+              <button
+                class="btn btn-outline btn-sm"
+                disabled={currentPage === totalPages}
+                on:click={() => currentPage++}>Berikutnya</button
+              >
+            </div>
+          </footer>
+        {/if}
       </div>
     {:else if coretaxFile || appFile}
       <div class="waiting-hint">
@@ -1256,7 +1071,7 @@
         </div>
 
         <!-- Discrepancy Alert if exists -->
-        {#if selectedRow.selisihDpp !== 0 || selectedRow.selisihPpn !== 0}
+        {#if isDiffRow(selectedRow)}
           <div class="dialog-alert">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1281,14 +1096,14 @@
             <div>
               <strong>Terdapat Selisih!</strong>
               <div style="margin-top:0.25rem;">
-                {#if selectedRow.selisihDpp !== 0}Selisih DPP: <span
+                {#if !selectedRow.selisihDpp.isZero()}Selisih DPP: <span
                     class="selisih-nonzero"
                     >{fmtSelisih(selectedRow.selisihDpp)}</span
                   >{/if}
-                {#if selectedRow.selisihDpp !== 0 && selectedRow.selisihPpn !== 0}
+                {#if !selectedRow.selisihDpp.isZero() && !selectedRow.selisihPpn.isZero()}
                   &nbsp;&bull;&nbsp;
                 {/if}
-                {#if selectedRow.selisihPpn !== 0}Selisih PPN: <span
+                {#if !selectedRow.selisihPpn.isZero()}Selisih PPN: <span
                     class="selisih-nonzero"
                     >{fmtSelisih(selectedRow.selisihPpn)}</span
                   >{/if}
@@ -1770,6 +1585,36 @@
     color: var(--text-muted);
     font-size: var(--text-sm);
     padding: 2rem 0 !important;
+  }
+
+  /* ── Pagination ──────────────────────────────────────────────────────── */
+  .pagination-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+    background: var(--surface-alt);
+  }
+
+  .pagination-info {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+
+  .pagination-info .current {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .pagination-actions {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .pagination-actions .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
   /* ── Dialog ───────────────────────────────────────────────────────────── */

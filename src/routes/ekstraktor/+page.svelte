@@ -1,11 +1,14 @@
 <script lang="ts">
-    import { parseBppuText, extractPdfTextLocal as extractBppu } from "$lib/bppu/parser";
+    import { onMount } from "svelte";
+    import { parseBppuText, hasBppuContent } from "$lib/bppu/parser";
     import { fileSizeLabel, toExcelRows as bppuToExcelRows } from "$lib/bppu/formatter";
     import type { BppuResult, BppuData, ObjekPajak } from "$lib/bppu/types";
 
-    import { extractPdfTextLocal as extractFaktur, parseFakturText } from "$lib/faktur/parser";
+    import { parseFakturText, hasFakturContent } from "$lib/faktur/parser";
     import { toExcelRows as fakturToExcelRows } from "$lib/faktur/formatter";
     import type { FakturData } from "$lib/faktur/types";
+
+    import { extractPdfTextLocal, detectPdfKind } from "$lib/pdf";
 
     import * as XLSX from "xlsx";
 
@@ -30,6 +33,11 @@
     let dragOver = false;
     let activeTab = 0;
     let fileInput: HTMLInputElement;
+
+    onMount(() => {
+        const fmtParam = new URLSearchParams(window.location.search).get("format");
+        if (fmtParam === "bppu" || fmtParam === "faktur") format = fmtParam;
+    });
 
     // Faktur pagination
     let currentPage = 1;
@@ -68,7 +76,6 @@
     function onDrop(e: DragEvent) {
         e.preventDefault();
         dragOver = false;
-        if (!format) return;
         handleFiles(e.dataTransfer?.files ?? null);
     }
 
@@ -79,22 +86,49 @@
     }
 
     async function extractAll() {
-        if (files.length === 0 || !format) return;
+        if (files.length === 0) return;
         loading = true;
         error = "";
         bppuResults = [];
         fakturResults = [];
         activeTab = 0;
 
-        if (format === "bppu") {
+        let effectiveFormat: Format | "" = format;
+        let firstText: string | null = null;
+        if (!effectiveFormat) {
+            try {
+                status = `Memproses 1/${files.length}: ${files[0].name}…`;
+                firstText = await extractPdfTextLocal(files[0]);
+                const detected = detectPdfKind(firstText);
+                if (!detected) {
+                    error = "Jenis dokumen tidak dikenali. Pilih format secara manual.";
+                    status = "";
+                    loading = false;
+                    return;
+                }
+                effectiveFormat = detected;
+                format = detected;
+            } catch {
+                error = "Jenis dokumen tidak dikenali. Pilih format secara manual.";
+                status = "";
+                loading = false;
+                return;
+            }
+        }
+
+        if (effectiveFormat === "bppu") {
             const out: BppuResult[] = [];
             for (let i = 0; i < files.length; i++) {
                 const f = files[i];
                 status = `Memproses ${i + 1}/${files.length}: ${f.name}…`;
                 try {
-                    const text = await extractBppu(f);
+                    const text = i === 0 && firstText !== null ? firstText : await extractPdfTextLocal(f);
                     const data = parseBppuText(text);
-                    out.push({ fileName: f.name, fileSize: f.size, data, ok: true });
+                    if (!hasBppuContent(data)) {
+                        out.push({ fileName: f.name, fileSize: f.size, ok: false, error: "Format dokumen tidak cocok — coba format lain." });
+                    } else {
+                        out.push({ fileName: f.name, fileSize: f.size, data, ok: true });
+                    }
                 } catch (e: unknown) {
                     out.push({ fileName: f.name, fileSize: f.size, ok: false, error: e instanceof Error ? e.message : String(e) });
                 }
@@ -106,9 +140,13 @@
                 const f = files[i];
                 status = `Memproses ${i + 1}/${files.length}: ${f.name}…`;
                 try {
-                    const text = await extractFaktur(f);
+                    const text = i === 0 && firstText !== null ? firstText : await extractPdfTextLocal(f);
                     const data = parseFakturText(text);
-                    out.push({ fileName: f.name, fileSize: f.size, data, ok: true });
+                    if (!hasFakturContent(data)) {
+                        out.push({ fileName: f.name, fileSize: f.size, ok: false, error: "Format dokumen tidak cocok — coba format lain." });
+                    } else {
+                        out.push({ fileName: f.name, fileSize: f.size, data, ok: true });
+                    }
                 } catch (e: unknown) {
                     out.push({ fileName: f.name, fileSize: f.size, ok: false, error: e instanceof Error ? e.message : String(e) });
                 }
@@ -119,50 +157,46 @@
         loading = false;
     }
 
+    // Excel exports (generic helpers)
+    function downloadExcel(rows: any[][], sheetName: string, fileName: string) {
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, sheetName);
+        XLSX.writeFile(wb, fileName);
+    }
+
+    function exportExcelSingle(rows: any[][], sheetName: string, fileName: string) {
+        if (!rows || rows.length === 0) return;
+        downloadExcel(rows, sheetName, fileName);
+    }
+
+    function exportExcelAll(rowsList: any[][][], sheetName: string, fileName: string) {
+        if (rowsList.length === 0) return;
+        const allRows: any[][] = [rowsList[0][0]];
+        rowsList.forEach((rows) => { allRows.push(...rows.slice(1)); });
+        downloadExcel(allRows, sheetName, fileName);
+    }
+
     // BPPU exports
     function exportBppuExcel(result: BppuResult) {
         if (!result.data) return;
-        const rows = bppuToExcelRows(result.data, result.fileName);
-        const ws = XLSX.utils.aoa_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "BPPU Data");
-        XLSX.writeFile(wb, result.fileName.replace(".pdf", "") + "_bppu.xlsx");
+        exportExcelSingle(bppuToExcelRows(result.data, result.fileName), "BPPU Data", result.fileName.replace(".pdf", "") + "_bppu.xlsx");
     }
 
     function exportAllBppuExcel() {
         const ok = bppuResults.filter((r): r is BppuResult & { data: BppuData } => r.ok && r.data != null);
-        if (ok.length === 0) return;
-        const allRows: any[][] = [];
-        const first = bppuToExcelRows(ok[0].data, ok[0].fileName);
-        allRows.push(first[0]);
-        ok.forEach((r) => { const rows = bppuToExcelRows(r.data, r.fileName); allRows.push(...rows.slice(1)); });
-        const ws = XLSX.utils.aoa_to_sheet(allRows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Semua BPPU");
-        XLSX.writeFile(wb, "bppu_semua.xlsx");
+        exportExcelAll(ok.map((r) => bppuToExcelRows(r.data, r.fileName)), "Semua BPPU", "bppu_semua.xlsx");
     }
 
     // Faktur exports
     function exportFakturExcel(result: FakturResult) {
         if (!result.data) return;
-        const rows = fakturToExcelRows(result.data, result.fileName);
-        const ws = XLSX.utils.aoa_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Faktur Data");
-        XLSX.writeFile(wb, result.fileName.replace(".pdf", "") + "_faktur.xlsx");
+        exportExcelSingle(fakturToExcelRows(result.data, result.fileName), "Faktur Data", result.fileName.replace(".pdf", "") + "_faktur.xlsx");
     }
 
     function exportAllFakturExcel() {
         const ok = fakturResults.filter((r): r is FakturResult & { data: FakturData } => r.ok && r.data != null);
-        if (ok.length === 0) return;
-        const allRows: any[][] = [];
-        const first = fakturToExcelRows(ok[0].data, ok[0].fileName);
-        allRows.push(first[0]);
-        ok.forEach((r) => { const rows = fakturToExcelRows(r.data, r.fileName); allRows.push(...rows.slice(1)); });
-        const ws = XLSX.utils.aoa_to_sheet(allRows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, "Semua Faktur");
-        XLSX.writeFile(wb, "faktur_semua.xlsx");
+        exportExcelAll(ok.map((r) => fakturToExcelRows(r.data, r.fileName)), "Semua Faktur", "faktur_semua.xlsx");
     }
 
     function resetFiles() {
@@ -200,7 +234,7 @@
                                 bind:value={format}
                                 on:change={onFormatChange}
                             >
-                                <option value="" disabled>Pilih format dokumen</option>
+                                <option value="" disabled>Format otomatis (atau pilih manual)</option>
                                 <option value="bppu">BPPU (Bukti Potong/Pungut Unifikasi)</option>
                                 <option value="faktur">Faktur Pajak (e-Faktur)</option>
                             </select>
@@ -223,8 +257,7 @@
                     class:drag-over={dragOver}
                     class:has-file={files.length > 0 && !loading}
                     class:is-loading={loading}
-                    class:disabled={!format}
-                    on:dragover|preventDefault={() => { if (format) dragOver = true; }}
+                    on:dragover|preventDefault={() => { dragOver = true; }}
                     on:dragleave={() => (dragOver = false)}
                     on:drop={onDrop}
                     for="ekstraktor-input"
@@ -232,16 +265,13 @@
                     {#if loading}
                         <div class="processing-bar"><div class="processing-fill"></div></div>
                         <span class="drop-text">Memproses…</span>
-                    {:else if !format}
-                        <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
-                        <span class="drop-text">Pilih format dokumen terlebih dahulu</span>
                     {:else if files.length > 0}
                         <svg class="file-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
                         <span class="file-name">{files.length} file dipilih</span>
                         <span class="file-count">{files.length} file</span>
                     {:else}
                         <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
-                        <span class="drop-text">Drag & drop PDF di sini</span>
+                        <span class="drop-text">{format ? "Drag & drop PDF di sini" : "Drag & drop PDF di sini — format terdeteksi otomatis"}</span>
                         <span class="drop-divider">atau</span>
                         <span class="btn btn-outline btn-sm">Pilih File</span>
                     {/if}
@@ -252,7 +282,6 @@
                         accept="application/pdf"
                         multiple
                         class="file-input"
-                        disabled={!format}
                         on:change={(e) => handleFiles(e.currentTarget.files)}
                     />
                 </label>
@@ -632,7 +661,6 @@
     .drop-zone:hover:not(.disabled) { border-color: var(--primary); background: var(--surface-alt); }
     .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-muted); }
     .drop-zone.has-file { border-style: solid; border-color: var(--primary-dark); background: var(--primary-muted); }
-    .drop-zone.disabled { cursor: not-allowed; opacity: 0.5; }
 
     .drop-divider { font-size: 10px; color: var(--text-muted); }
     .upload-icon, .file-icon { width: 32px; height: 32px; color: var(--text-muted); }

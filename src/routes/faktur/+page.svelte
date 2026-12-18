@@ -1,4 +1,4 @@
 <script lang="ts">
     import { goto } from "$app/navigation";
-    goto("/ekstraktor", { replaceState: true });
+    goto("/ekstraktor?format=faktur", { replaceState: true });
 </script>

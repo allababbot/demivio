@@ -4,13 +4,12 @@ Demivio is a client-side-only suite of Indonesian tax utilities (SvelteKit, no b
 
 ## Map
 
-Each tool is a module: pure TypeScript in `src/lib/<tool>/`, a thin route in `src/routes/<tool>/`, wired into home nav and the README.
+Each tool is a module: pure TypeScript in `src/lib/<tool>/`, a thin route in `src/routes/<tool>/`, wired into home nav and the README — with two exceptions noted below (`kalkulator` files are flat in `src/lib/`, and `faktur`/`bppu` share the unified `/ekstraktor` route).
 
-- `kalkulator` (PPN reverse calculator) — `calculator.ts` (tax math), `simulator.ts` + `simulator.worker.ts` (combinatorial search in a Web Worker), `db.ts` (IndexedDB result cache)
-- `rekonsiliasi` (sales reconciliation, Coretax vs app CSV) — matching logic is inline in the route, the one legacy exception; new logic follows the lib-module pattern
+- `kalkulator` (PPN reverse calculator) — exception to the `src/lib/<tool>/` pattern: files are flat in the `src/lib/` root — `calculator.ts` (tax math), `simulator.ts` + `simulator.worker.ts` (combinatorial search in a Web Worker), `db.ts` (IndexedDB result cache)
+- `rekonsiliasi` (sales reconciliation, Coretax vs app CSV) — pure matching logic in `src/lib/rekonsiliasi/`, thin route in `src/routes/rekonsiliasi/`
 - `mutasi-bank` (BCA/BNI/BRI CSV → Excel) — `parser.ts` bank detection + row normalization, `exporter.ts`
-- `faktur` (PDF e-Faktur extraction) — `parser.ts`, `formatter.ts`
-- `bppu` (PDF BPPU Coretax extraction) — `parser.ts`, `formatter.ts`
+- `ekstraktor` (PDF BPPU Coretax + e-Faktur extraction, unified route `/ekstraktor`) — `src/lib/bppu/` (`parser.ts`, `formatter.ts`) and `src/lib/faktur/` (`parser.ts`, `formatter.ts`) remain separate modules; legacy routes `/bppu` and `/faktur` redirect to `/ekstraktor` with the format preselected
 
 ## Rules
 
