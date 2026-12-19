@@ -1,7 +1,7 @@
 <script lang="ts">
     import Decimal from "decimal.js";
     import type { SerializableSimulationConfig, SerializableSimulationResult, WorkerResponse } from "$lib/worker-types";
-    import { validateFormInputs } from "$lib/validation";
+    import { validateFormInputDetails } from "$lib/validation";
     import { estimateCombinationsSimple } from "$lib/simulator";
     import { exportResultsToExcel } from "$lib/exportExcel";
     import ReferenceForm from "$lib/components/ReferenceForm.svelte";
@@ -72,6 +72,7 @@
     let simElapsed = 0;
     let currentGenerationId = 0;
     let validationErrors: string[] = [];
+    let invalidFields: Record<string, boolean> = {};
     // Track workers that are still active (including those that have completed but not yet finalized)
     let activeWorkers = 0;
     let pendingWorkers = 0; // Workers that have been started but not yet completed
@@ -190,7 +191,8 @@
         }
 
         // Validate inputs
-        validationErrors = validateFormInputs({
+        invalidFields = {};
+        const details = validateFormInputDetails({
             refPrice,
             refQuantity,
             refDiscount,
@@ -205,7 +207,11 @@
             isQtyLocked,
             isDiscountLocked,
         });
-        if (validationErrors.length > 0) {
+        validationErrors = details.map((d) => d.message);
+        invalidFields = Object.fromEntries(
+            details.flatMap((d) => d.fields.map((f) => [f, true])),
+        );
+        if (details.length > 0) {
             return;
         }
 
@@ -426,6 +432,7 @@
         simRunning = false;
         simProgress = 0;
         validationErrors = [];
+        invalidFields = {};
     }
 </script>
 
@@ -441,9 +448,10 @@
                     bind:isPriceLocked
                     bind:isQtyLocked
                     bind:isDiscountLocked
+                    {invalidFields}
                 />
 
-                <TargetForm bind:targetPpn />
+                <TargetForm bind:targetPpn {invalidFields} />
 
                 <ParametersPanel
                     bind:showParameters
@@ -455,10 +463,11 @@
                     bind:qtyMax
                     bind:topN
                     bind:tolerance
+                    {invalidFields}
                 />
 
                 {#if validationErrors.length > 0}
-                    <div class="error-panel animate-in">
+                    <div class="error-panel animate-in" id="validation-errors" role="alert">
                         <h3 class="error-title">Terjadi Kesalahan</h3>
                         <ul class="error-list">
                             {#each validationErrors as err}
@@ -505,7 +514,7 @@
             {/if}
 
             {#if simError}
-                <div class="error-panel error-full animate-in">
+                <div class="error-panel error-full animate-in" role="alert">
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="20"
@@ -528,7 +537,7 @@
             {/if}
 
             {#if simUnlockHint}
-                <div class="error-panel error-full hint-panel animate-in">
+                <div class="error-panel error-full hint-panel animate-in" role="status">
                     <svg
                         xmlns="http://www.w3.org/2000/svg"
                         width="20"
@@ -573,12 +582,12 @@
     .btn-cancel {
         background: var(--danger-muted);
         color: var(--danger);
-        border-color: var(--danger-muted);
+        border-color: var(--danger);
     }
 
     .btn-cancel:hover {
         background: var(--danger);
-        color: white;
+        color: var(--on-danger);
     }
 
     .error-panel {
@@ -615,23 +624,17 @@
     }
 
     .hint-panel {
-        background: oklch(96% 0.05 75);
-        border-color: oklch(80% 0.12 75);
-        color: oklch(45% 0.14 65);
-    }
-
-    :global([data-theme="dark"]) .hint-panel {
-        background: oklch(22% 0.06 75);
-        border-color: oklch(40% 0.10 75);
-        color: oklch(80% 0.10 75);
+        background: var(--warning-muted);
+        border-color: var(--warning);
+        color: var(--warning);
     }
 
     .spinner {
         width: 18px;
         height: 18px;
-        border: 3px solid rgba(255, 255, 255, 0.3);
+        border: 3px solid color-mix(in srgb, var(--on-accent) 30%, transparent);
         border-radius: 50%;
-        border-top-color: white;
+        border-top-color: var(--on-accent);
         animation: spin 1s ease-in-out infinite;
     }
 

@@ -7,15 +7,41 @@
   let showHelp = false;
   let activeHelpTab: "kalkulator" | "rekonsiliasi" | "mutasi-bank" | "ekstraktor" = "kalkulator";
   let closeBtn: HTMLButtonElement | undefined;
+  let modalEl: HTMLDivElement | undefined;
+  let lastFocused: HTMLElement | null = null;
 
   function handleHelpClick() {
+    lastFocused = document.activeElement as HTMLElement | null;
     showHelp = true;
     tick().then(() => closeBtn?.focus());
   }
 
+  function closeHelp() {
+    showHelp = false;
+    lastFocused?.focus();
+  }
+
   function handleKeydown(e: KeyboardEvent) {
     if (showHelp && e.key === "Escape") {
-      showHelp = false;
+      closeHelp();
+    }
+  }
+
+  // Keep Tab cycling inside the modal while it is open (aria-modal contract).
+  function trapTab(e: KeyboardEvent) {
+    if (e.key !== "Tab" || !modalEl) return;
+    const focusables = modalEl.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   }
 </script>
@@ -32,20 +58,23 @@
     class="modal-backdrop"
     role="dialog"
     aria-modal="true"
+    aria-labelledby="help-title"
     tabindex="-1"
-    on:click={() => (showHelp = false)}
+    on:click={closeHelp}
+    on:keydown={trapTab}
   >
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="modal" on:click|stopPropagation>
+    <div class="modal" bind:this={modalEl} on:click|stopPropagation>
       <div class="modal-header">
-        <h2>Cara Menggunakan Demivio</h2>
-        <button bind:this={closeBtn} class="close-btn" aria-label="Tutup" on:click={() => (showHelp = false)}>×</button>
+        <h2 id="help-title">Cara Menggunakan Demivio</h2>
+        <button bind:this={closeBtn} class="close-btn" aria-label="Tutup" on:click={closeHelp}>×</button>
       </div>
       <div class="modal-content">
         <div class="help-tabs">
           <button
             class="help-tab"
+            aria-pressed={activeHelpTab === "kalkulator"}
             class:active={activeHelpTab === "kalkulator"}
             on:click={() => (activeHelpTab = "kalkulator")}
           >
@@ -53,6 +82,7 @@
           </button>
           <button
             class="help-tab"
+            aria-pressed={activeHelpTab === "rekonsiliasi"}
             class:active={activeHelpTab === "rekonsiliasi"}
             on:click={() => (activeHelpTab = "rekonsiliasi")}
           >
@@ -60,6 +90,7 @@
           </button>
           <button
             class="help-tab"
+            aria-pressed={activeHelpTab === "mutasi-bank"}
             class:active={activeHelpTab === "mutasi-bank"}
             on:click={() => (activeHelpTab = "mutasi-bank")}
           >
@@ -67,6 +98,7 @@
           </button>
           <button
             class="help-tab"
+            aria-pressed={activeHelpTab === "ekstraktor"}
             class:active={activeHelpTab === "ekstraktor"}
             on:click={() => (activeHelpTab = "ekstraktor")}
           >
@@ -245,12 +277,11 @@
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: oklch(0% 0 0 / 0.4);
+    background: rgb(19 20 22 / 0.48);
     display: flex;
     justify-content: center;
     align-items: center;
     z-index: 1000;
-    backdrop-filter: blur(8px);
     padding: var(--space-4);
   }
 
@@ -271,31 +302,33 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: var(--space-4) var(--space-6);
+    padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
     background: var(--surface-alt);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .modal-header h2 {
-    font-family: var(--font-body);
     margin: 0;
     font-size: var(--text-base);
-    font-weight: 800;
+    font-weight: 700;
   }
 
   .close-btn {
     background: none;
     border: none;
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     cursor: pointer;
     color: var(--text-muted);
-    transition: color 0.2s;
+    transition:
+      color var(--transition),
+      background-color var(--transition);
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 4px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-sm);
+    flex-shrink: 0;
   }
 
   .close-btn:hover {
@@ -304,34 +337,44 @@
   }
 
   .modal-content {
-    padding: 0 1.5rem 1.5rem 1.5rem;
+    padding: 0 var(--space-6) var(--space-6);
     color: var(--text);
     line-height: 1.6;
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
+    min-height: 0;
   }
 
   .help-tabs {
     display: flex;
-    gap: 1.5rem;
-    margin-bottom: 1.5rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
     border-bottom: 1px solid var(--border);
-    padding-top: 0.5rem;
+    padding-top: var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .help-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .help-tab {
     background: transparent;
     border: none;
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-size: var(--text-sm);
+    font-weight: 600;
     color: var(--text-muted);
-    padding: 0.75rem 0.25rem;
+    min-height: var(--control-size);
+    padding: var(--space-2) var(--space-3);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition:
-      color 0.2s,
-      border-color 0.2s;
+      color var(--transition),
+      border-color var(--transition);
     margin-bottom: -1px;
+    white-space: nowrap;
   }
 
   .help-tab:hover {
@@ -340,13 +383,7 @@
 
   .help-tab.active {
     color: var(--primary-dark);
-    font-weight: 600;
-    border-bottom-color: var(--primary-dark);
-  }
-
-  :global([data-theme="dark"]) .help-tab.active {
-    color: var(--primary-light);
-    border-bottom-color: var(--primary-light);
+    border-bottom-color: var(--primary);
   }
 
   .help-tab-content {

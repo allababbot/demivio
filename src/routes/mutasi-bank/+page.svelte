@@ -206,6 +206,12 @@
   <title>Mutasi Bank - Demivio</title>
 </svelte:head>
 
+<svelte:window
+  on:keydown={(e) => {
+    if (e.key === "Escape") exportDropdownOpen = false;
+  }}
+/>
+
 <div class="container animate-in">
   <div class="mutasi-page">
     {#if entries.length === 0}
@@ -239,7 +245,7 @@
           >
             {#if loading}
               <div class="processing-bar"><div class="processing-fill"></div></div>
-              <span class="drop-text">Memproses…</span>
+              <span class="drop-text" role="status">Memproses…</span>
             {:else if files.length > 0}
               <svg class="file-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
               <span class="file-name">{files.length} file dipilih</span>
@@ -263,7 +269,7 @@
           </label>
 
           {#if error}
-            <div class="upload-error">{error}</div>
+            <div class="upload-error" role="alert">{error}</div>
           {/if}
 
           {#if files.length > 0}
@@ -322,7 +328,7 @@
               </button>
             {:else if validEntries.length > 1}
               <div class="dropdown-wrapper">
-                <button class="btn btn-outline" on:click={() => (exportDropdownOpen = !exportDropdownOpen)}>
+                <button class="btn btn-outline" on:click={() => (exportDropdownOpen = !exportDropdownOpen)} aria-haspopup="menu" aria-expanded={exportDropdownOpen}>
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>
                   Export Semua Excel
                   <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-left: 2px;"><polyline points="6 9 12 15 18 9"/></svg>
@@ -331,12 +337,12 @@
                   <!-- svelte-ignore a11y_no_static_element_interactions -->
                   <!-- svelte-ignore a11y_click_events_have_key_events -->
                   <div class="dropdown-overlay" on:click={() => (exportDropdownOpen = false)}></div>
-                  <div class="dropdown-menu fade-in">
-                    <button class="dropdown-item" on:click={() => { exportDropdownOpen = false; exportIndividualFiles(); }}>
+                  <div class="dropdown-menu fade-in" role="menu">
+                    <button class="dropdown-item" role="menuitem" on:click={() => { exportDropdownOpen = false; exportIndividualFiles(); }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
                       Export Satu per Satu
                     </button>
-                    <button class="dropdown-item" on:click={() => { exportDropdownOpen = false; exportCombinedSingleSheet(); }}>
+                    <button class="dropdown-item" role="menuitem" on:click={() => { exportDropdownOpen = false; exportCombinedSingleSheet(); }}>
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h10"/><path d="M6 12h12"/><path d="M10 18h8"/></svg>
                       Export Gabungan
                     </button>
@@ -379,7 +385,7 @@
 
           <main class="preview-panel">
             {#if activeEntry?.error}
-              <div class="error-state">
+              <div class="error-state" role="alert">
                 <strong>{activeEntry.fileName}</strong>
                 <span>{activeEntry.error}</span>
               </div>
@@ -392,6 +398,7 @@
                       id="opening-balance"
                       type="number"
                       class="summary-input"
+                      aria-label="Saldo awal"
                       value={activeEntry.openingBalance}
                       on:input={(event) => updateOpeningBalance(activeEntry, Number(event.currentTarget.value) || 0)}
                     />
@@ -428,9 +435,17 @@
                         class="table-row-clickable"
                         class:mismatch={row.status === "mismatch"}
                         class:expanded={expandedRows.has((previewPage - 1) * previewPageSize + i)}
+                        tabindex="0"
+                        title="Klik untuk memperluas keterangan"
                         on:click={() => toggleRowExpand((previewPage - 1) * previewPageSize + i)}
+                        on:keydown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            toggleRowExpand((previewPage - 1) * previewPageSize + i);
+                          }
+                        }}
                       >
-                        <td class="keterangan-cell">{row.keterangan}</td>
+                        <td class="keterangan-cell" title={row.keterangan}>{row.keterangan}</td>
                         <td class="mono">{row.tanggal}</td>
                         <td class="text-right mono">{row.debit ? fmtIDR(row.debit) : "-"}</td>
                         <td class="text-right mono">{row.kredit ? fmtIDR(row.kredit) : "-"}</td>
@@ -464,7 +479,7 @@
   .upload-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
 
   .upload-card {
-    background: var(--surface); border: 1px solid var(--border);
+    background: var(--surface); border: 1px solid var(--border-strong);
     border-radius: var(--radius-card); padding: 0; overflow: hidden;
     display: flex; flex-direction: column; box-shadow: var(--shadow-sm);
   }
@@ -475,7 +490,7 @@
     gap: 0;
     padding: 0;
     background: var(--surface-alt);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
     height: var(--card-header-height);
   }
   .results .card-header {
@@ -507,13 +522,13 @@
     flex-shrink: 0;
   }
 
-  .step-badge { display: inline-flex; align-items: center; justify-content: center; font-size: var(--text-sm); font-weight: 800; color: var(--text-muted); background: transparent; flex-shrink: 0; }
+  .step-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border-strong); border-radius: 6px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--primary-dark); background: var(--primary-muted); flex-shrink: 0; }
 
   /* Drop zone */
   .drop-zone {
     min-height: 140px; display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: var(--space-4);
-    border: 2px dashed var(--border); margin: var(--space-4);
+    border: 2px dashed var(--border-strong); margin: var(--space-4);
     border-radius: var(--radius-sm); cursor: pointer;
     transition: var(--transition); position: relative; gap: var(--space-1);
   }
@@ -521,15 +536,15 @@
   .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-muted); }
   .drop-zone.has-file { border-style: solid; border-color: var(--primary-dark); background: var(--primary-muted); }
 
-  .drop-divider { font-size: 10px; color: var(--text-muted); }
+  .drop-divider { font-size: var(--text-xs); color: var(--text-muted); }
   .upload-icon, .file-icon { width: 32px; height: 32px; color: var(--text-muted); }
   .drop-text { font-size: var(--text-xs); color: var(--text-muted); text-align: center; }
-  .drop-hint { font-size: 10px; color: var(--text-muted); }
+  .drop-hint { font-size: var(--text-xs); color: var(--text-muted); }
   .file-name { font-size: var(--text-sm); font-weight: 700; color: var(--text); }
-  .file-count { font-size: 10px; color: var(--primary-dark); font-weight: 600; background: rgba(255,255,255,0.5); padding: 2px 6px; border-radius: 4px; }
-  .file-input { display: none; }
+  .file-count { font-size: var(--text-xs); color: var(--primary-dark); font-weight: 600; background: var(--surface); border: 1px solid var(--border-strong); padding: 2px 8px; border-radius: 4px; }
+  .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
-  .upload-error { font-size: var(--text-xs); color: var(--error); background: rgba(220,38,38,0.08); border-radius: 6px; padding: 0.3rem 0.65rem; margin: 0 var(--space-4) var(--space-4); }
+  .upload-error { font-size: var(--text-xs); color: var(--danger); background: var(--danger-muted); border-radius: 6px; padding: 0.3rem 0.65rem; margin: 0 var(--space-4) var(--space-4); }
 
   .processing-bar { width: 100%; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
   .processing-fill { height: 100%; width: 40%; background: linear-gradient(90deg, var(--primary), var(--primary-dark)); border-radius: 2px; animation: slide 1s ease-in-out infinite alternate; }
@@ -539,16 +554,16 @@
   .file-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
   .file-row .file-icon { width: 16px; height: 16px; flex-shrink: 0; }
   .file-row .file-name { flex: 1; font-size: var(--text-sm); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-row .file-size { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
-  .file-remove { width: 24px; height: 24px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: var(--transition); flex-shrink: 0; }
-  .file-remove:hover { color: var(--error); background: rgba(220,38,38,0.1); }
+  .file-row .file-size { font-size: var(--text-xs); color: var(--text-muted); flex-shrink: 0; }
+  .file-remove { width: 36px; height: 36px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; transition: var(--transition); flex-shrink: 0; }
+  .file-remove:hover { color: var(--danger); background: var(--danger-muted); }
 
   .extract-controls { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
   .btn-run { height: 48px; font-weight: 700; min-width: 160px; }
   .status-text { font-size: var(--text-xs); color: var(--text-muted); }
-  .btn-sm { padding: var(--space-2) var(--space-4); font-size: var(--text-xs); }
+  .btn-sm { min-height: 36px; padding: var(--space-2) var(--space-4); font-size: var(--text-xs); }
 
-  .spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s ease-in-out infinite; }
+  .spinner { width: 18px; height: 18px; border: 3px solid color-mix(in srgb, var(--on-accent) 30%, transparent); border-radius: 50%; border-top-color: var(--on-accent); animation: spin 1s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   .results-stats { display: flex; gap: var(--space-2); align-items: center; margin-left: var(--space-2); }
@@ -561,19 +576,19 @@
   .dropdown-overlay { position: fixed; inset: 0; z-index: 40; }
   .dropdown-menu {
     position: absolute; right: 0; top: calc(100% + 4px); background: var(--surface);
-    border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm); box-shadow: var(--shadow-md);
     min-width: 190px; z-index: 50; padding: 4px; display: flex; flex-direction: column; gap: 2px;
   }
   .dropdown-item {
-    display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3);
-    background: transparent; border: none; border-radius: 4px; color: var(--text); font-size: var(--text-xs);
+    display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 40px; padding: var(--space-2) var(--space-3);
+    background: transparent; border: none; border-radius: var(--radius-sm); color: var(--text); font-size: var(--text-xs);
     font-weight: 600; text-align: left; cursor: pointer; transition: var(--transition);
   }
   .dropdown-item:hover { background: var(--surface-alt); color: var(--primary-dark); }
   :global([data-theme="dark"]) .dropdown-item:hover { color: var(--primary); }
 
-  .badge-success { background: oklch(65% 0.18 150 / 0.1); color: oklch(45% 0.18 150); border: 1px solid oklch(65% 0.18 150 / 0.2); }
-  .badge-danger { background: oklch(65% 0.2 25 / 0.1); color: oklch(45% 0.2 25); border: 1px solid oklch(65% 0.2 25 / 0.2); }
+  .badge-success { background: var(--success-muted); color: var(--success); border: 1px solid var(--success); }
+  .badge-danger { background: var(--danger-muted); color: var(--danger); border: 1px solid var(--danger); }
 
   .content-grid { display: grid; grid-template-columns: 320px 1fr; min-height: 520px; }
   .file-panel {
@@ -608,7 +623,7 @@
 
   .file-item { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: var(--space-3); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; text-align: left; transition: var(--transition); flex-shrink: 0; }
   .file-item:hover, .file-item.active { border-color: var(--primary); box-shadow: var(--shadow-sm); }
-  .file-item.error { border-color: oklch(65% 0.2 25 / 0.35); }
+  .file-item.error { border-color: var(--danger); }
   .bank-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--text-muted); flex-shrink: 0; }
   .bank-dot.bca { background: oklch(50% 0.18 255); }
   .bank-dot.bni { background: oklch(65% 0.18 55); }
@@ -627,25 +642,29 @@
 
   .summary-input {
     width: 100%;
-    padding: 2px 6px;
+    min-height: 40px;
+    padding: var(--space-2);
     background: var(--surface);
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     color: var(--text);
     font-size: var(--text-sm);
     font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
   .summary-input:focus-visible {
+    outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 2px oklch(65% 0.18 var(--brand-h) / 0.2);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
-  .danger-val { color: var(--error); font-weight: 800; }
+  .danger-val { color: var(--danger); font-weight: 800; }
   .table-wrapper { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); max-height: 520px; }
   .mutasi-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
   .mutasi-table th { background: var(--surface-alt); }
   .table-row-clickable { cursor: pointer; transition: background var(--transition); }
+  .mutasi-table tr:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
   .table-row-clickable:hover { background: var(--surface-alt); }
-  .mutasi-table tr.mismatch { background: oklch(65% 0.2 25 / 0.08); }
+  .mutasi-table tr.mismatch { background: var(--danger-muted); }
   .mutasi-table td.keterangan-cell {
     max-width: 360px;
     white-space: nowrap;
@@ -659,15 +678,15 @@
   }
   .text-right { text-align: right; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
-  .status-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 70px; padding: 2px 8px; border-radius: 999px; background: oklch(65% 0.18 150 / 0.1); color: oklch(45% 0.18 150); font-size: var(--text-xs); font-weight: 800; }
-  .status-pill.mismatch { background: oklch(65% 0.2 25 / 0.1); color: oklch(45% 0.2 25); }
-  .status-pill.manual { background: oklch(62% 0.16 245 / 0.1); color: oklch(45% 0.16 245); }
-  .error-state { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border-radius: var(--radius-sm); background: oklch(65% 0.2 25 / 0.08); color: oklch(45% 0.2 25); border: 1px solid oklch(65% 0.2 25 / 0.25); }
+  .status-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 70px; min-height: 28px; padding: 2px 8px; border-radius: 999px; background: var(--success-muted); color: var(--success); font-size: var(--text-xs); font-weight: 800; }
+  .status-pill.mismatch { background: var(--danger-muted); color: var(--danger); }
+  .status-pill.manual { background: var(--surface-alt); color: var(--text-muted); }
+  .error-state { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6); border-radius: var(--radius-sm); background: var(--danger-muted); color: var(--danger); border: 1px solid var(--danger); }
 
   .pagination-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
   .pagination-info { font-size: var(--text-sm); color: var(--text-muted); }
   .pagination-actions { display: flex; gap: var(--space-2); }
-  .pagination-actions .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .pagination-actions .btn:disabled { cursor: not-allowed; }
 
   .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }

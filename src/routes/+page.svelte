@@ -12,22 +12,22 @@
     <h1 class="hero-title">Demivio</h1>
     <div class="hero-rule" aria-hidden="true">
       <span class="hero-rule-line"></span>
-      <span class="hero-rule-rate">11%</span>
+      <span class="hero-rule-rate">PPN 11%</span>
       <span class="hero-rule-line"></span>
     </div>
     <p class="hero-tagline">
       Kalkulasi, rekonsiliasi, dan ekstraksi pajak — langsung dari browser Anda.
     </p>
     <p class="hero-note">
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
       Semua data diproses di browser Anda. Tidak ada yang dikirim ke server.
     </p>
   </section>
 
-  <!-- Tool Cards Grid -->
-  <section class="tool-grid">
+  <!-- Tool index -->
+  <section class="tool-grid" aria-label="Alat Demivio">
     <a href="/kalkulator" class="tool-card">
-      <div class="tool-icon">
+      <div class="tool-icon" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect>
           <line x1="8" y1="6" x2="16" y2="6"></line>
@@ -45,11 +45,11 @@
         <h2 class="tool-name">Kalkulator PPN</h2>
         <p class="tool-desc">Cari kombinasi harga satuan, kuantitas, dan diskon yang menghasilkan target PPN tertentu.</p>
       </div>
-      <span class="tool-arrow">&rarr;</span>
+      <span class="tool-arrow" aria-hidden="true">&rarr;</span>
     </a>
 
     <a href="/rekonsiliasi" class="tool-card">
-      <div class="tool-icon">
+      <div class="tool-icon" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M16 3h5v5"></path>
           <path d="M8 3H3v5"></path>
@@ -63,11 +63,11 @@
         <h2 class="tool-name">Rekonsiliasi</h2>
         <p class="tool-desc">Cocokkan data transaksi penjualan antara Coretax dan Aplikasi internal.</p>
       </div>
-      <span class="tool-arrow">&rarr;</span>
+      <span class="tool-arrow" aria-hidden="true">&rarr;</span>
     </a>
 
     <a href="/mutasi-bank" class="tool-card">
-      <div class="tool-icon">
+      <div class="tool-icon" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="4" width="18" height="16" rx="2"></rect>
           <path d="M7 8h10"></path>
@@ -79,11 +79,11 @@
         <h2 class="tool-name">Mutasi Bank</h2>
         <p class="tool-desc">Ubah raw data mutasi BCA, BNI, dan BRI menjadi Excel standar yang siap direkonsiliasi.</p>
       </div>
-      <span class="tool-arrow">&rarr;</span>
+      <span class="tool-arrow" aria-hidden="true">&rarr;</span>
     </a>
 
     <a href="/ekstraktor" class="tool-card">
-      <div class="tool-icon">
+      <div class="tool-icon" aria-hidden="true">
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
           <polyline points="14 2 14 8 20 8"></polyline>
@@ -96,51 +96,46 @@
         <h2 class="tool-name">Ekstraktor</h2>
         <p class="tool-desc">Ekstrak data BPPU (Bukti Potong/Pungut Unifikasi) dan Faktur Pajak e-Faktur dari PDF.</p>
       </div>
-      <span class="tool-arrow">&rarr;</span>
+      <span class="tool-arrow" aria-hidden="true">&rarr;</span>
     </a>
   </section>
 </div>
 
 <style>
   .home {
-    max-width: 900px;
+    max-width: 880px;
+    width: 100%;
     margin: 0 auto;
-    padding: var(--space-12) var(--space-6) var(--space-8);
+    padding: var(--space-12) var(--space-4) var(--space-8);
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
+    gap: var(--space-8);
   }
 
-  /* Hero */
+  /* Hero — a working-paper heading, left aligned like the forms it opens */
   .hero {
-    text-align: center;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: var(--space-5);
-    padding-bottom: var(--space-4);
+    align-items: flex-start;
+    gap: var(--space-4);
   }
 
   .hero-title {
-    font-size: clamp(2.5rem, 2rem + 3vw, 4rem);
-    font-weight: 400;
-    letter-spacing: -0.02em;
+    font-size: clamp(2.25rem, 5vw, 3.5rem);
+    font-weight: 750;
+    letter-spacing: -0.03em;
     margin: 0;
-    color: var(--primary-dark);
+    color: var(--text);
     line-height: 1.05;
   }
 
-  :global([data-theme="dark"]) .hero-title {
-    color: var(--primary-light);
-  }
-
-  /* Signature element: ledger rule with PPN rate */
+  /* Signature element: ledger rule carrying the PPN rate */
   .hero-rule {
     display: flex;
     align-items: center;
     gap: var(--space-4);
     width: 100%;
-    max-width: 360px;
+    max-width: 560px;
   }
 
   .hero-rule-line {
@@ -150,85 +145,87 @@
   }
 
   .hero-rule-rate {
-    font-family: var(--font-display);
-    font-size: var(--text-sm);
-    color: var(--primary);
-    letter-spacing: 0.08em;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    color: var(--primary-dark);
+    background: var(--primary-muted);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    letter-spacing: 0.06em;
     white-space: nowrap;
-    padding: var(--space-1) 0;
+    padding: var(--space-1) var(--space-3);
   }
 
   .hero-tagline {
-    font-family: var(--font-body);
     font-size: var(--text-lg);
     color: var(--text-muted);
     margin: 0;
-    max-width: 520px;
+    max-width: 560px;
     line-height: 1.6;
   }
 
   .hero-note {
-    font-family: var(--font-body);
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     color: var(--text-muted);
     margin: 0;
-    opacity: 0.6;
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-full);
-    padding: var(--space-2) var(--space-4);
   }
 
   .hero-note svg {
     flex-shrink: 0;
-    opacity: 0.7;
+    color: var(--success);
   }
 
-  /* Tool Cards Grid */
+  /* Tool index — one ruled list instead of floating cards */
   .tool-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
   }
 
   .tool-card {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--space-4);
-    padding: var(--space-6);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
+    min-height: 88px;
+    padding: var(--space-5) var(--space-6);
     text-decoration: none;
     color: inherit;
-    box-shadow: var(--shadow-sm);
-    transition: var(--transition);
+    transition: background-color var(--transition);
     position: relative;
   }
 
+  .tool-card + .tool-card {
+    border-top: 1px solid var(--border);
+  }
+
   .tool-card:hover {
-    border-color: var(--primary);
-    box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
+    background: var(--surface-alt);
+  }
+
+  .tool-card:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
   }
 
   .tool-icon {
     flex-shrink: 0;
     width: 48px;
     height: 48px;
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
-    background: var(--primary-muted);
+    background: var(--surface-alt);
     color: var(--primary-dark);
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-
-  :global([data-theme="dark"]) .tool-icon {
-    color: var(--primary-light);
   }
 
   .tool-info {
@@ -237,7 +234,6 @@
   }
 
   .tool-name {
-    font-family: var(--font-body);
     font-size: var(--text-base);
     font-weight: 700;
     margin: 0 0 var(--space-1);
@@ -256,22 +252,21 @@
     color: var(--text-muted);
     font-size: 1.25rem;
     transition: var(--transition);
-    margin-top: var(--space-1);
   }
 
   .tool-card:hover .tool-arrow {
-    color: var(--primary);
+    color: var(--primary-dark);
     transform: translateX(4px);
   }
 
   @media (max-width: 640px) {
     .home {
-      padding: var(--space-8) var(--space-4);
-      gap: var(--space-8);
+      padding: var(--space-8) var(--space-3) var(--space-6);
+      gap: var(--space-6);
     }
 
-    .tool-grid {
-      grid-template-columns: 1fr;
+    .tool-card {
+      padding: var(--space-4);
     }
   }
 </style>

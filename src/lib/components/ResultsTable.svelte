@@ -39,6 +39,7 @@
 
   // Clipboard and Row Selection
   let copiedId: string | null = null;
+  let copyMessage = "";
   let selectedRowIndex: number | null = null;
 
   function copyToClipboard(text: string, id: string, rowIndex: number) {
@@ -46,6 +47,7 @@
     if (browser && navigator.clipboard) {
       navigator.clipboard.writeText(text).then(() => {
         copiedId = id;
+        copyMessage = `Disalin: ${text}`;
         setTimeout(() => {
           if (copiedId === id) copiedId = null;
         }, 2000);
@@ -59,6 +61,7 @@
 </script>
 
 <div class="card results-card animate-in">
+  <span class="sr-only" aria-live="polite">{copyMessage}</span>
   <header class="card-header">
     <div class="card-header-main">
       <h2 class="card-title">Hasil Pencarian</h2>
@@ -92,6 +95,16 @@
   {#if activeList.length > 0}
     <div class="table-container">
       <table>
+        <colgroup>
+          <col class="col-rank" />
+          <col class="col-price" />
+          <col class="col-qty" />
+          <col class="col-discount" />
+          <col class="col-dpp" />
+          <col class="col-ppn" />
+          <col class="col-diff" />
+          <col class="col-quality" />
+        </colgroup>
         <thead>
           <tr>
             <th>#</th>
@@ -101,7 +114,7 @@
             <th>DPP Nilai Lain</th>
             <th>PPN</th>
             <th>Selisih</th>
-            <th class="text-center">Kualitas</th>
+            <th>Kualitas</th>
           </tr>
         </thead>
         <tbody>
@@ -117,12 +130,13 @@
               </td>
               <td>
                 <div class="cell-with-copy">
-                  <span class="monospaced">{formatRupiah(result.transaction.unitPrice)}</span>
+                  <span class="monospaced" title={formatRupiah(result.transaction.unitPrice)}>{formatRupiah(result.transaction.unitPrice)}</span>
                   <button
                     class="btn-copy"
                     class:copied={copiedId === `price-${i}`}
                     on:click|stopPropagation={() => copyToClipboard(formatValueForCopy(result.transaction.unitPrice), `price-${i}`, i)}
                     title="Salin Harga"
+                    aria-label="Salin harga satuan"
                   >
                     {#if copiedId === `price-${i}`}
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -134,12 +148,13 @@
               </td>
               <td class="monospaced">
                 <div class="cell-with-copy">
-                  <span class="monospaced">{formatNumber(result.transaction.quantity)}</span>
+                  <span class="monospaced" title={formatNumber(result.transaction.quantity)}>{formatNumber(result.transaction.quantity)}</span>
                   <button
                     class="btn-copy"
                     class:copied={copiedId === `qty-${i}`}
                     on:click|stopPropagation={() => copyToClipboard(formatValueForCopy(result.transaction.quantity), `qty-${i}`, i)}
                     title="Salin Kuantitas"
+                    aria-label="Salin kuantitas"
                   >
                     {#if copiedId === `qty-${i}`}
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -151,12 +166,13 @@
               </td>
               <td>
                 <div class="cell-with-copy">
-                  <span class="monospaced">{formatRupiah(result.transaction.discount)}</span>
+                  <span class="monospaced" title={formatRupiah(result.transaction.discount)}>{formatRupiah(result.transaction.discount)}</span>
                   <button
                     class="btn-copy"
                     class:copied={copiedId === `discount-${i}`}
                     on:click|stopPropagation={() => copyToClipboard(formatValueForCopy(result.transaction.discount), `discount-${i}`, i)}
                     title="Salin Potongan"
+                    aria-label="Salin potongan"
                   >
                     {#if copiedId === `discount-${i}`}
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -168,12 +184,13 @@
               </td>
               <td>
                 <div class="cell-with-copy">
-                  <span class="monospaced">{formatRupiah(result.metadata.dppNilaiLain)}</span>
+                  <span class="monospaced" title={formatRupiah(result.metadata.dppNilaiLain)}>{formatRupiah(result.metadata.dppNilaiLain)}</span>
                   <button
                     class="btn-copy"
                     class:copied={copiedId === `dpp-${i}`}
                     on:click|stopPropagation={() => copyToClipboard(formatValueForCopy(result.metadata.dppNilaiLain), `dpp-${i}`, i)}
                     title="Salin DPP Nilai Lain"
+                    aria-label="Salin DPP nilai lain"
                   >
                     {#if copiedId === `dpp-${i}`}
                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -265,23 +282,37 @@
   table {
     border-spacing: 0;
     width: 100%;
+    min-width: 600px;
+    table-layout: fixed;
   }
+
+  .col-rank { width: 7%; }
+  .col-price { width: 16%; }
+  .col-qty { width: 11%; }
+  .col-discount { width: 14%; }
+  .col-dpp { width: 16%; }
+  .col-ppn { width: 12%; }
+  .col-diff { width: 11%; }
+  .col-quality { width: 13%; }
 
   th {
     text-align: left;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-3) var(--space-2);
     font-size: var(--text-xs);
     border-bottom: 1px solid var(--border-strong);
     background: var(--surface);
     color: var(--text-muted);
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
   }
 
   td {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2);
     font-size: var(--text-sm);
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
   }
 
   tr:hover {
@@ -318,32 +349,41 @@
     font-weight: 600;
   }
 
-  .text-center { text-align: center; }
-
   .rank-badge {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 24px;
     height: 24px;
-    background: var(--border-strong);
+    background: var(--surface-alt);
+    border: 1px solid var(--border-strong);
     color: var(--text-muted);
     border-radius: 6px;
-    font-size: 10px;
+    font-size: var(--text-xs);
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   .cell-with-copy {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    position: relative;
+    padding-right: 32px;
+  }
+
+  .cell-with-copy .monospaced {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .btn-copy {
     opacity: 0;
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     background: transparent;
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     width: 28px;
     height: 28px;
     display: flex;
@@ -355,7 +395,9 @@
     color: var(--text-muted);
   }
 
-  tr:hover .btn-copy {
+  tr:hover .btn-copy,
+  .btn-copy:focus-visible,
+  .btn-copy.copied {
     opacity: 1;
   }
 
@@ -374,8 +416,10 @@
   .accuracy-indicator {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 4px;
-    min-width: 100px;
+    width: 100%;
+    text-align: left;
   }
 
   .accuracy-bar-bg {
@@ -392,7 +436,7 @@
   }
 
   .accuracy-text {
-    font-size: 10px;
+    font-size: var(--text-xs);
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-muted);
@@ -425,7 +469,6 @@
   }
 
   .table-footer .btn-icon:disabled {
-    opacity: 0.4;
     cursor: not-allowed;
   }
 
@@ -438,6 +481,16 @@
   .pagination-info .current {
     color: var(--text);
     font-weight: 700;
+  }
+
+  @media (max-width: 640px) {
+    table {
+      min-width: 560px;
+    }
+
+    th {
+      padding: var(--space-2);
+    }
   }
 
   .empty-state {

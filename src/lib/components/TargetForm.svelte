@@ -2,6 +2,7 @@
   import NumberInput from "./NumberInput.svelte";
 
   export let targetPpn: number;
+  export let invalidFields: Record<string, boolean> = {};
 </script>
 
 <div class="card target-card animate-in">
@@ -15,7 +16,7 @@
   <div class="form-content">
     <div class="form-group">
       <label for="target-ppn">Nominal PPN Sasaran (Rp)</label>
-      <NumberInput id="target-ppn" bind:value={targetPpn} min={0} />
+      <NumberInput id="target-ppn" bind:value={targetPpn} min={0} invalid={!!invalidFields["target-ppn"]} />
     </div>
   </div>
 </div>
@@ -24,10 +25,6 @@
   .target-card {
     padding: 0;
     overflow: hidden;
-  }
-
-  .card-title {
-    font-size: var(--text-xs);
   }
 
   .form-content {

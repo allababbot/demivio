@@ -5,12 +5,12 @@
   let isDark = false;
 
   onMount(() => {
-    const stored = localStorage.getItem("demivio-theme");
-    if (stored === "dark") {
-      isDark = true;
+    // The inline script in app.html applies the stored preference, or the
+    // system appearance when nothing is stored, before first paint.
+    isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (isDark) {
       document.documentElement.setAttribute("data-theme", "dark");
     }
-    // Default is light — no attribute needed
   });
 
   function toggle() {
@@ -29,7 +29,8 @@
   class="theme-toggle"
   on:click={toggle}
   title={isDark ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
-  aria-label="Toggle tema"
+  aria-label={isDark ? "Beralih ke mode terang" : "Beralih ke mode gelap"}
+  aria-pressed={isDark}
 >
   {#if isDark}
     <svg
@@ -74,8 +75,9 @@
   .theme-toggle {
     border: none;
     border-radius: 0;
-    height: 100%;
-    padding: 0 var(--space-4);
+    min-width: var(--control-size);
+    min-height: var(--control-size);
+    padding: 0 var(--space-3);
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
@@ -86,9 +88,11 @@
   }
 
   .theme-toggle:hover {
-    background: var(--surface);
-    color: var(--primary);
-    transform: none;
-    box-shadow: none;
+    background: var(--surface-alt);
+    color: var(--primary-dark);
+  }
+
+  .theme-toggle:active {
+    background: var(--primary-muted);
   }
 </style>

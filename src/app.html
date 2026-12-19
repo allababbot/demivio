@@ -10,14 +10,25 @@
     />
     <meta
       name="theme-color"
-      content="#d97706"
+      content="#faf9f6"
       media="(prefers-color-scheme: light)"
     />
     <meta
       name="theme-color"
-      content="#f59e0b"
+      content="#131416"
       media="(prefers-color-scheme: dark)"
     />
+    <script>
+      try {
+        var t = localStorage.getItem("demivio-theme");
+        if (
+          t === "dark" ||
+          (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)
+        ) {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (e) {}
+    </script>
 
     <!-- Open Graph / Social Sharing -->
     <meta property="og:type" content="website" />

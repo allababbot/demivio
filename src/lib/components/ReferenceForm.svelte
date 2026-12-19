@@ -7,6 +7,7 @@
   export let isPriceLocked: boolean;
   export let isQtyLocked: boolean;
   export let isDiscountLocked: boolean;
+  export let invalidFields: Record<string, boolean> = {};
 </script>
 
 <div class="card ref-card animate-in">
@@ -24,6 +25,7 @@
         id="ref-price"
         bind:value={refPrice}
         min={0}
+        invalid={!!invalidFields["ref-price"]}
         showLock={true}
         bind:locked={isPriceLocked}
       />
@@ -34,6 +36,7 @@
         id="ref-qty"
         bind:value={refQuantity}
         min={0}
+        invalid={!!invalidFields["ref-qty"]}
         showLock={true}
         bind:locked={isQtyLocked}
       />
@@ -44,6 +47,7 @@
         id="ref-discount"
         bind:value={refDiscount}
         min={0}
+        invalid={!!invalidFields["ref-discount"]}
         showLock={true}
         bind:locked={isDiscountLocked}
       />
@@ -55,10 +59,6 @@
   .ref-card {
     padding: 0;
     overflow: hidden;
-  }
-
-  .card-title {
-    font-size: var(--text-xs);
   }
 
   .form-content {

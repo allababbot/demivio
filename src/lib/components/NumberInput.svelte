@@ -8,6 +8,7 @@
   export let disabled: boolean = false;
   export let locked: boolean = false;
   export let showLock: boolean = false;
+  export let invalid: boolean = false;
   export let id: string | undefined = undefined;
 
   const dispatch = createEventDispatcher();
@@ -93,7 +94,10 @@
     {disabled}
     {min}
     {max}
+    aria-invalid={invalid || undefined}
+    aria-describedby={invalid ? "validation-errors" : undefined}
     class:has-lock={showLock}
+    class:is-invalid={invalid}
     on:focus={handleFocus}
     on:blur={handleBlur}
     on:input={handleInput}
@@ -105,7 +109,9 @@
       class="lock-btn"
       class:locked
       on:click={toggleLock}
-      title={locked ? "Terkunci" : "Tidak Terkunci"}
+      title={locked ? "Terkunci — klik untuk membuka" : "Klik untuk mengunci nilai"}
+      aria-label={locked ? "Buka kunci nilai" : "Kunci nilai"}
+      aria-pressed={locked}
     >
       {#if locked}
         <svg
@@ -150,28 +156,42 @@
 
   input {
     width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    min-height: var(--control-size);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     background: var(--bg-input);
     color: var(--text);
-    font-size: 0.875rem;
-    transition: border-color 0.2s;
+    font-size: var(--text-base);
+    font-variant-numeric: tabular-nums;
+    transition:
+      border-color var(--transition),
+      box-shadow var(--transition),
+      background-color var(--transition);
   }
 
   input.has-lock {
-    padding-right: 2.5rem;
+    padding-right: 3rem;
+  }
+
+  input.is-invalid {
+    border-color: var(--danger);
   }
 
   input:focus-visible {
+    outline: none;
     border-color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
 
   .lock-btn {
     position: absolute;
-    right: 0.5rem;
+    right: 0;
     top: 50%;
     transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
     background: transparent;
     border: none;
     color: var(--text-muted);
@@ -179,15 +199,18 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.25rem;
-    transition: color 0.2s;
+    border-radius: var(--radius-sm);
+    transition:
+      color var(--transition),
+      background-color var(--transition);
   }
 
   .lock-btn:hover {
     color: var(--text);
+    background: var(--bg-hover);
   }
 
   .lock-btn.locked {
-    color: var(--primary);
+    color: var(--primary-dark);
   }
 </style>

@@ -43,15 +43,22 @@
 <div class="history-wrapper">
   <button
     class="btn btn-sm btn-outline"
-    style="border-radius: var(--radius-card)"
     on:click={() => {
       open = !open;
       if (open) refresh();
     }}
     title="Riwayat pencarian"
+    aria-expanded={open}
+    aria-label={`Riwayat pencarian, ${entries.length} entri`}
   >
     Riwayat ({entries.length})
   </button>
+
+  {#if open}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div class="history-overlay" on:click={() => (open = false)}></div>
+  {/if}
 
   {#if open && entries.length > 0}
     <div class="history-dropdown">
@@ -80,6 +87,7 @@
             class="history-delete"
             on:click|stopPropagation={() => handleDelete(entry.id)}
             title="Hapus"
+            aria-label="Hapus entri riwayat"
           >
             ✕
           </button>
@@ -91,7 +99,19 @@
   {/if}
 </div>
 
+<svelte:window
+  on:keydown={(e) => {
+    if (e.key === "Escape") open = false;
+  }}
+/>
+
 <style>
+  .history-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+  }
+
   .history-wrapper {
     position: relative;
   }
@@ -105,42 +125,43 @@
     max-height: 320px;
     overflow-y: auto;
     background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
     z-index: 50;
-    padding: 0.25rem;
+    padding: var(--space-1);
   }
 
   .history-empty {
-    padding: 1rem;
+    padding: var(--space-4);
     text-align: center;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 
   .history-item {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    border-radius: 8px;
-    transition: background 0.15s;
+    gap: var(--space-1);
+    border-radius: var(--radius-sm);
+    transition: background-color var(--transition);
   }
 
   .history-item:hover {
-    background: rgba(217, 119, 6, 0.08);
+    background: var(--bg-hover);
   }
 
   .history-load {
     flex: 1;
+    min-height: var(--control-size);
     background: none;
     border: none;
-    padding: 0.5rem 0.6rem;
+    padding: var(--space-2) var(--space-3);
     text-align: left;
     cursor: pointer;
     color: var(--text);
-    font-size: 0.8rem;
-    line-height: 1.3;
+    font-size: var(--text-sm);
+    line-height: 1.35;
   }
 
   .history-meta {
@@ -151,24 +172,20 @@
 
   .history-target {
     font-weight: 600;
-    font-size: 0.85rem;
+    font-size: var(--text-sm);
   }
 
   .history-ref {
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 
   .history-info {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin-top: 2px;
-    font-size: 0.7rem;
+    font-size: var(--text-xs);
     color: var(--text-muted);
-  }
-
-  .history-date {
-    opacity: 0.7;
   }
 
   .history-delete {
@@ -176,16 +193,18 @@
     border: none;
     cursor: pointer;
     color: var(--text-muted);
-    font-size: 0.75rem;
-    padding: 0.3rem 0.5rem;
-    border-radius: 4px;
+    font-size: var(--text-sm);
+    min-width: 36px;
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
     transition:
-      color 0.15s,
-      background 0.15s;
+      color var(--transition),
+      background-color var(--transition);
   }
 
   .history-delete:hover {
     color: var(--danger);
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--danger-muted);
   }
 </style>

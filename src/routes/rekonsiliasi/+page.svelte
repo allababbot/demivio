@@ -1,5 +1,6 @@
 <script lang="ts">
 
+  import { tick } from "svelte";
   import { browser } from "$app/environment";
   import * as XLSX from "xlsx";
   import Decimal from "decimal.js";
@@ -23,15 +24,40 @@
 
   // Copy
   let copiedRef: string | null = null;
+  let copyMessage = "";
 
   // Detail Dialog
   let selectedRow: RekonRow | null = null;
+  let detailCloseBtn: HTMLButtonElement | undefined;
+  let dialogEl: HTMLDivElement | undefined;
+  let lastRowElement: HTMLElement | null = null;
 
-  function openDetails(row: RekonRow) {
+  function openDetails(row: RekonRow, event?: Event) {
+    lastRowElement = (event?.currentTarget as HTMLElement | undefined) ?? null;
     selectedRow = row;
+    tick().then(() => detailCloseBtn?.focus());
   }
   function closeDetails() {
     selectedRow = null;
+    lastRowElement?.focus();
+  }
+
+  // Keep Tab cycling inside the dialog while it is open (aria-modal contract).
+  function trapTab(e: KeyboardEvent) {
+    if (e.key !== "Tab" || !dialogEl) return;
+    const focusables = dialogEl.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   }
 
   // Get all original rows that match the referensi
@@ -201,6 +227,7 @@
     if (browser && navigator.clipboard) {
       navigator.clipboard.writeText(ref).then(() => {
         copiedRef = ref;
+        copyMessage = "Teks disalin ke papan klip";
         setTimeout(() => {
           if (copiedRef === ref) copiedRef = null;
         }, 2000);
@@ -298,6 +325,7 @@
             <button
               class="btn btn-outline btn-icon-only"
               title="Unduh template Coretax"
+              aria-label="Unduh template Coretax"
               on:click={() => downloadTemplate("coretax")}
             >
               <svg
@@ -334,7 +362,7 @@
             <div class="processing-bar">
               <div class="processing-fill"></div>
             </div>
-            <span class="drop-text">Memproses…</span>
+            <span class="drop-text" role="status">Memproses…</span>
           {:else if coretaxFile}
             <svg
               class="file-icon"
@@ -380,7 +408,7 @@
           />
         </label>
 
-        {#if coretaxError}<div class="upload-error">{coretaxError}</div>{/if}
+        {#if coretaxError}<div class="upload-error" role="alert">{coretaxError}</div>{/if}
       </div>
 
       <!-- Aplikasi Penjualan -->
@@ -394,6 +422,7 @@
             <button
               class="btn btn-outline btn-icon-only"
               title="Unduh template Aplikasi Penjualan"
+              aria-label="Unduh template Aplikasi Penjualan"
               on:click={() => downloadTemplate("app")}
             >
               <svg
@@ -430,7 +459,7 @@
             <div class="processing-bar">
               <div class="processing-fill"></div>
             </div>
-            <span class="drop-text">Memproses…</span>
+            <span class="drop-text" role="status">Memproses…</span>
           {:else if appFile}
             <svg
               class="file-icon"
@@ -476,7 +505,7 @@
           />
         </label>
 
-        {#if appError}<div class="upload-error">{appError}</div>{/if}
+        {#if appError}<div class="upload-error" role="alert">{appError}</div>{/if}
       </div>
     </div>
 
@@ -528,6 +557,7 @@
 
       <!-- Table with Filter Bar inside -->
       <div class="table-wrapper card card-full">
+        <span class="sr-only" aria-live="polite">{copyMessage}</span>
         <!-- Filter bar -->
         <div class="filter-bar">
           <div class="search-wrap">
@@ -554,6 +584,7 @@
               class="search-input"
               type="text"
               placeholder="Cari referensi…"
+              aria-label="Cari berdasarkan referensi"
               bind:value={filterText}
             />
             {#if filterText}
@@ -561,6 +592,7 @@
                 class="search-clear"
                 on:click={() => (filterText = "")}
                 title="Hapus"
+                aria-label="Hapus pencarian"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -615,116 +647,197 @@
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="ref-th sortable"
-                  on:click={() => toggleSort("referensi")}
+                  aria-sort={sortCol === "referensi"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <div class="th-content">
-                    <span>Referensi</span>
-                    <span class="sort-icon" class:active={sortCol === "referensi"}
-                      >{sortCol === "referensi"
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("referensi")}
+                    aria-label="Urutkan berdasarkan referensi"
+                  >
+                    <span class="th-content">
+                      <span>Referensi</span>
+                      <span class="sort-icon" aria-hidden="true" class:active={sortCol === "referensi"}
+                        >{sortCol === "referensi"
+                          ? sortDir === "asc"
+                            ? "↑"
+                            : "↓"
+                          : "↕"}</span
+                      >
+                    </span>
+                  </button>
+                </th>
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <th
+                  class="num-col coretax-col sortable"
+                  aria-sort={sortCol === "dppCoretax"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
+                >
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("dppCoretax")}
+                    aria-label="Urutkan berdasarkan DPP Coretax"
+                  >
+                    <span>DPP Coretax</span>
+                    <span
+                      class="sort-icon"
+                      aria-hidden="true"
+                      class:active={sortCol === "dppCoretax"}
+                      >{sortCol === "dppCoretax"
                         ? sortDir === "asc"
                           ? "↑"
                           : "↓"
                         : "↕"}</span
                     >
-                  </div>
+                  </button>
                 </th>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="num-col coretax-col sortable"
-                  on:click={() => toggleSort("dppCoretax")}
+                  aria-sort={sortCol === "ppnCoretax"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <span>DPP Coretax</span>
-                  <span
-                    class="sort-icon"
-                    class:active={sortCol === "dppCoretax"}
-                    >{sortCol === "dppCoretax"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("ppnCoretax")}
+                    aria-label="Urutkan berdasarkan PPN Coretax"
                   >
-                </th>
-                <!-- svelte-ignore a11y_click_events_have_key_events -->
-                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-                <th
-                  class="num-col coretax-col sortable"
-                  on:click={() => toggleSort("ppnCoretax")}
-                >
-                  <span>PPN Coretax</span>
-                  <span
-                    class="sort-icon"
-                    class:active={sortCol === "ppnCoretax"}
-                    >{sortCol === "ppnCoretax"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
-                  >
+                    <span>PPN Coretax</span>
+                    <span
+                      class="sort-icon"
+                      aria-hidden="true"
+                      class:active={sortCol === "ppnCoretax"}
+                      >{sortCol === "ppnCoretax"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
                 </th>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="num-col app-col sortable"
-                  on:click={() => toggleSort("dppApp")}
+                  aria-sort={sortCol === "dppApp"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <span>DPP Aplikasi</span>
-                  <span class="sort-icon" class:active={sortCol === "dppApp"}
-                    >{sortCol === "dppApp"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("dppApp")}
+                    aria-label="Urutkan berdasarkan DPP Aplikasi"
                   >
+                    <span>DPP Aplikasi</span>
+                    <span class="sort-icon" aria-hidden="true" class:active={sortCol === "dppApp"}
+                      >{sortCol === "dppApp"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
                 </th>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="num-col app-col sortable"
-                  on:click={() => toggleSort("ppnApp")}
+                  aria-sort={sortCol === "ppnApp"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <span>PPN Aplikasi</span>
-                  <span class="sort-icon" class:active={sortCol === "ppnApp"}
-                    >{sortCol === "ppnApp"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("ppnApp")}
+                    aria-label="Urutkan berdasarkan PPN Aplikasi"
                   >
+                    <span>PPN Aplikasi</span>
+                    <span class="sort-icon" aria-hidden="true" class:active={sortCol === "ppnApp"}
+                      >{sortCol === "ppnApp"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
                 </th>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="num-col selisih-col sortable"
-                  on:click={() => toggleSort("selisihDpp")}
+                  aria-sort={sortCol === "selisihDpp"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <span>Selisih DPP</span>
-                  <span
-                    class="sort-icon"
-                    class:active={sortCol === "selisihDpp"}
-                    >{sortCol === "selisihDpp"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("selisihDpp")}
+                    aria-label="Urutkan berdasarkan selisih DPP"
                   >
+                    <span>Selisih DPP</span>
+                    <span
+                      class="sort-icon"
+                      aria-hidden="true"
+                      class:active={sortCol === "selisihDpp"}
+                      >{sortCol === "selisihDpp"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
                 </th>
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <th
                   class="num-col selisih-col sortable"
-                  on:click={() => toggleSort("selisihPpn")}
+                  aria-sort={sortCol === "selisihPpn"
+                    ? sortDir === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined}
                 >
-                  <span>Selisih PPN</span>
-                  <span
-                    class="sort-icon"
-                    class:active={sortCol === "selisihPpn"}
-                    >{sortCol === "selisihPpn"
-                      ? sortDir === "asc"
-                        ? "↑"
-                        : "↓"
-                      : "↕"}</span
+                  <button
+                    type="button"
+                    class="sort-btn"
+                    on:click={() => toggleSort("selisihPpn")}
+                    aria-label="Urutkan berdasarkan selisih PPN"
                   >
+                    <span>Selisih PPN</span>
+                    <span
+                      class="sort-icon"
+                      aria-hidden="true"
+                      class:active={sortCol === "selisihPpn"}
+                      >{sortCol === "selisihPpn"
+                        ? sortDir === "asc"
+                          ? "↑"
+                          : "↓"
+                        : "↕"}</span
+                    >
+                  </button>
                 </th>
               </tr>
             </thead>
@@ -741,7 +854,15 @@
                 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                 <tr
                   class:row-diff={isDiffRow(row)}
-                  on:click={() => openDetails(row)}
+                  tabindex="0"
+                  aria-label={`Lihat detail referensi ${row.referensi}`}
+                  on:click={(e) => openDetails(row, e)}
+                  on:keydown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      openDetails(row, e);
+                    }
+                  }}
                   style="cursor: pointer;"
                 >
                   <td class="ref-cell">
@@ -752,6 +873,7 @@
                         class:copied={copiedRef === row.referensi}
                         on:click|stopPropagation={() => copyRef(row.referensi)}
                         title="Salin referensi"
+                        aria-label="Salin referensi"
                       >
                         {#if copiedRef === row.referensi}
                           <svg
@@ -852,18 +974,29 @@
 {#if selectedRow}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="dialog-backdrop" on:click={closeDetails}>
-    <div class="dialog-content card" on:click|stopPropagation>
+  <div class="dialog-backdrop" on:click={closeDetails} on:keydown={trapTab}>
+    <div
+      class="dialog-content card"
+      bind:this={dialogEl}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rekon-detail-title"
+      tabindex="-1"
+      on:click|stopPropagation
+    >
       <div class="dialog-header">
-        <h2 class="dialog-title">
+        <h2 class="dialog-title" id="rekon-detail-title">
           Detail Referensi: <span class="text-primary"
             >{selectedRow.referensi}</span
           >
         </h2>
         <button
+          type="button"
+          bind:this={detailCloseBtn}
           class="dialog-close"
           on:click={closeDetails}
           title="Tutup (Esc)"
+          aria-label="Tutup detail referensi"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -918,6 +1051,7 @@
                               on:click|stopPropagation={() =>
                                 copyRef(r.noFaktur)}
                               title="Salin No Faktur"
+                              aria-label="Salin nomor faktur"
                             >
                               {#if copiedRef === r.noFaktur}
                                 <svg
@@ -1012,6 +1146,7 @@
                               on:click|stopPropagation={() =>
                                 copyRef(r.noFakturApp)}
                               title="Salin No Faktur Aplikasi"
+                              aria-label="Salin nomor faktur aplikasi"
                             >
                               {#if copiedRef === r.noFakturApp}
                                 <svg
@@ -1138,7 +1273,7 @@
 
   .upload-card {
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-card);
     padding: 0;
     overflow: hidden;
@@ -1149,11 +1284,12 @@
 
   .card-header {
     display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    min-height: var(--card-header-height);
     background: var(--surface-alt);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .source-label {
@@ -1170,8 +1306,8 @@
   }
 
   .app-label {
-    background: oklch(90% 0.1 160);
-    color: oklch(40% 0.15 160);
+    background: var(--success-muted);
+    color: var(--success);
   }
 
 
@@ -1182,7 +1318,7 @@
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
-    border: 2px dashed var(--border);
+    border: 2px dashed var(--border-strong);
     margin: var(--space-4);
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -1208,11 +1344,12 @@
   }
 
   .drop-divider {
-    font-size: 10px;
+    font-size: var(--text-xs);
     color: var(--text-muted);
   }
 
   .btn-sm {
+    min-height: 36px;
     padding: var(--space-2) var(--space-4);
     font-size: var(--text-xs);
   }
@@ -1236,11 +1373,12 @@
   }
 
   .file-count {
-    font-size: 10px;
+    font-size: var(--text-xs);
     color: var(--primary-dark);
     font-weight: 600;
-    background: rgba(255, 255, 255, 0.5);
-    padding: 2px 6px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    padding: 2px 8px;
     border-radius: 4px;
   }
 
@@ -1258,7 +1396,7 @@
     gap: var(--space-4);
     padding: var(--space-4);
     background: var(--surface);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-card);
     align-items: center;
     flex-wrap: wrap;
@@ -1300,7 +1438,7 @@
   .upload-error {
     font-size: var(--text-xs);
     color: var(--danger);
-    background: rgba(220, 38, 38, 0.08);
+    background: var(--danger-muted);
     border-radius: 6px;
     padding: 0.3rem 0.65rem;
   }
@@ -1462,13 +1600,16 @@
 
   .search-input {
     width: 100%;
+    min-height: var(--control-size);
     padding: var(--space-2) var(--space-4) var(--space-2) var(--space-12);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--text);
-    font-size: var(--text-sm);
-    transition: var(--transition);
+    font-size: var(--text-base);
+    transition:
+      border-color var(--transition),
+      box-shadow var(--transition);
   }
 
   .search-input:focus-visible {
@@ -1482,9 +1623,10 @@
   }
 
   .chip {
-    padding: var(--space-1) var(--space-4);
+    min-height: 36px;
+    padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-full);
-    border: 1px solid var(--border);
+    border: 1px solid var(--border-strong);
     background: var(--surface);
     color: var(--text-muted);
     font-size: var(--text-xs);
@@ -1512,23 +1654,32 @@
 
   /* ── Sortable headers ────────────────────────────────────────────────── */
   .sortable {
-    cursor: pointer;
-    user-select: none;
     white-space: nowrap;
   }
-  .sortable:hover {
-    color: var(--primary);
+  .sort-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-1);
+    width: 100%;
+    min-height: 36px;
+    padding: 0;
+    background: none;
+    border: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition: color var(--transition);
   }
-  .rekon-table thead th.sortable {
-    display: table-cell; /* keep display consistent */
+  .sort-btn:hover {
+    color: var(--primary-dark);
   }
-  /* Inner layout of a sortable th */
-  .sortable span:first-child {
-    margin-right: 0.25rem;
+  .ref-th .sort-btn {
+    justify-content: flex-start;
   }
   .sort-icon {
     font-size: var(--text-xs);
-    opacity: 0.3;
+    opacity: 0.55;
     vertical-align: middle;
   }
   .sort-icon.active {
@@ -1547,20 +1698,22 @@
   .btn-copy {
     opacity: 0;
     background: transparent;
-    border: 1px solid var(--border);
-    width: 26px;
-    height: 26px;
+    border: 1px solid var(--border-strong);
+    width: 36px;
+    height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: var(--transition);
     color: var(--text-muted);
     flex-shrink: 0;
   }
 
-  tr:hover .btn-copy, .btn-copy.copied {
+  tr:hover .btn-copy,
+  .btn-copy:focus-visible,
+  .btn-copy.copied {
     opacity: 1;
   }
 
@@ -1613,7 +1766,6 @@
   }
 
   .pagination-actions .btn:disabled {
-    opacity: 0.4;
     cursor: not-allowed;
   }
 
@@ -1621,8 +1773,7 @@
   .dialog-backdrop {
     position: fixed;
     inset: 0;
-    background: oklch(0% 0 0 / 0.4);
-    backdrop-filter: blur(8px);
+    background: rgb(19 20 22 / 0.48);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1649,7 +1800,7 @@
     justify-content: space-between;
     padding: var(--space-4) var(--space-6);
     background: var(--surface-alt);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .dialog-title {
@@ -1690,16 +1841,13 @@
     font-size: var(--text-sm);
   }
   .detail-table th {
-    background: rgba(0, 0, 0, 0.02);
+    background: var(--surface-alt);
     padding: 0.6rem 0.8rem;
     text-align: left;
     font-weight: 600;
     color: var(--text-muted);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
-  }
-  :global([data-theme="dark"]) .detail-table th {
-    background: rgba(255, 255, 255, 0.02);
   }
   .detail-table td {
     padding: 0.6rem 0.8rem;
@@ -1714,19 +1862,16 @@
     text-align: center;
     color: var(--text-muted);
     font-size: var(--text-sm);
-    background: rgba(0, 0, 0, 0.015);
-    border: 1px dashed var(--border);
+    background: var(--surface-alt);
+    border: 1px dashed var(--border-strong);
     border-radius: 8px;
-  }
-  :global([data-theme="dark"]) .detail-empty {
-    background: rgba(255, 255, 255, 0.015);
   }
 
   .dialog-alert {
     margin-top: 1.5rem;
     padding: 1rem 1.25rem;
-    background: rgba(220, 38, 38, 0.08);
-    border: 1px solid rgba(220, 38, 38, 0.2);
+    background: var(--danger-muted);
+    border: 1px solid var(--danger);
     border-radius: 8px;
     display: flex;
     align-items: flex-start;
@@ -1735,8 +1880,35 @@
     font-size: var(--text-sm);
   }
 
+  .dialog-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition:
+      color var(--transition),
+      background-color var(--transition);
+  }
+
+  .dialog-close:hover {
+    color: var(--danger);
+    background: var(--danger-muted);
+  }
+
   .file-input {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
   }
 
   /* ── Responsive ─────────────────────────────────────────────────────── */

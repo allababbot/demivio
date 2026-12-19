@@ -229,7 +229,9 @@
                     <div class="card-header-main">
                         <div class="step-badge">1</div>
                         <div class="format-select-wrapper">
+                            <label class="sr-only" for="format-select">Format dokumen</label>
                             <select
+                                id="format-select"
                                 class="format-select"
                                 bind:value={format}
                                 on:change={onFormatChange}
@@ -264,7 +266,7 @@
                 >
                     {#if loading}
                         <div class="processing-bar"><div class="processing-fill"></div></div>
-                        <span class="drop-text">Memproses…</span>
+                        <span class="drop-text" role="status">Memproses…</span>
                     {:else if files.length > 0}
                         <svg class="file-icon" xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
                         <span class="file-name">{files.length} file dipilih</span>
@@ -287,7 +289,7 @@
                 </label>
 
                 {#if error}
-                    <div class="upload-error">{error}</div>
+                    <div class="upload-error" role="alert">{error}</div>
                 {/if}
 
                 {#if files.length > 0}
@@ -462,8 +464,8 @@
                             </div>
                         </div>
                     {:else if activeResult && !activeResult.ok}
-                        <div class="card error">
-                            <svg style="margin-right: 8px; color: white;" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                        <div class="card error" role="alert">
+                            <svg style="margin-right: 8px; color: var(--danger);" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
                             Gagal memproses <strong>{activeResult.fileName}</strong>: {activeResult.error}
                         </div>
                     {/if}
@@ -537,9 +539,9 @@
                             </div>
                             {#if fakturItems.length > 5}
                                 <div class="pagination">
-                                    <button class="btn btn-outline" disabled={currentPage === 1} on:click={() => currentPage--}>‹</button>
+                                    <button class="btn btn-outline" disabled={currentPage === 1} on:click={() => currentPage--} aria-label="Halaman sebelumnya">‹</button>
                                     <span class="pagination-info">Halaman {currentPage} / {totalPages}</span>
-                                    <button class="btn btn-outline" disabled={currentPage === totalPages} on:click={() => currentPage++}>›</button>
+                                    <button class="btn btn-outline" disabled={currentPage === totalPages} on:click={() => currentPage++} aria-label="Halaman berikutnya">›</button>
                                 </div>
                             {/if}
                             <div class="summary-section">
@@ -552,8 +554,8 @@
                             </div>
                         </div>
                     {:else if fakturActiveResult && !fakturActiveResult.ok}
-                        <div class="card error">
-                            <svg style="margin-right: 8px; color: white;" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                        <div class="card error" role="alert">
+                            <svg style="margin-right: 8px; color: var(--danger);" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
                             Gagal memproses <strong>{fakturActiveResult.fileName}</strong>: {fakturActiveResult.error}
                         </div>
                     {/if}
@@ -567,7 +569,7 @@
     .upload-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
 
     .upload-card {
-        background: var(--surface); border: 1px solid var(--border);
+        background: var(--surface); border: 1px solid var(--border-strong);
         border-radius: var(--radius-card); padding: 0; overflow: hidden;
         display: flex; flex-direction: column; box-shadow: var(--shadow-sm);
     }
@@ -578,7 +580,7 @@
         gap: 0;
         padding: 0;
         background: var(--surface-alt);
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--border-strong);
         height: var(--card-header-height);
         overflow: hidden;
     }
@@ -620,7 +622,7 @@
         border: none;
         border-right: 1px solid var(--border);
         color: var(--text);
-        font-size: var(--text-sm);
+        font-size: var(--text-base);
         font-weight: 600;
         font-family: inherit;
         padding: 0 2.5rem 0 var(--space-4);
@@ -654,7 +656,7 @@
     .drop-zone {
         min-height: 140px; display: flex; flex-direction: column;
         align-items: center; justify-content: center; padding: var(--space-4);
-        border: 2px dashed var(--border); margin: var(--space-4);
+        border: 2px dashed var(--border-strong); margin: var(--space-4);
         border-radius: var(--radius-sm); cursor: pointer;
         transition: var(--transition); position: relative; gap: var(--space-1);
     }
@@ -662,14 +664,14 @@
     .drop-zone.drag-over { border-color: var(--primary); background: var(--primary-muted); }
     .drop-zone.has-file { border-style: solid; border-color: var(--primary-dark); background: var(--primary-muted); }
 
-    .drop-divider { font-size: 10px; color: var(--text-muted); }
+    .drop-divider { font-size: var(--text-xs); color: var(--text-muted); }
     .upload-icon, .file-icon { width: 32px; height: 32px; color: var(--text-muted); }
     .drop-text { font-size: var(--text-xs); color: var(--text-muted); text-align: center; }
     .file-name { font-size: var(--text-sm); font-weight: 700; color: var(--text); }
-    .file-count { font-size: 10px; color: var(--primary-dark); font-weight: 600; background: rgba(255,255,255,0.5); padding: 2px 6px; border-radius: 4px; }
-    .file-input { display: none; }
+    .file-count { font-size: var(--text-xs); color: var(--primary-dark); font-weight: 600; background: var(--surface); border: 1px solid var(--border-strong); padding: 2px 8px; border-radius: 4px; }
+    .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0, 0, 0, 0); }
 
-    .upload-error { font-size: var(--text-xs); color: var(--danger); background: rgba(220,38,38,0.08); border-radius: 6px; padding: 0.3rem 0.65rem; margin: 0 var(--space-4) var(--space-4); }
+    .upload-error { font-size: var(--text-xs); color: var(--danger); background: var(--danger-muted); border: 1px solid var(--danger); border-radius: 6px; padding: 0.3rem 0.65rem; margin: 0 var(--space-4) var(--space-4); }
 
     .processing-bar { width: 100%; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
     .processing-fill { height: 100%; width: 40%; background: linear-gradient(90deg, var(--primary), var(--primary-light)); border-radius: 2px; animation: slide 1s ease-in-out infinite alternate; }
@@ -678,16 +680,16 @@
     .file-list { display: flex; flex-direction: column; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); }
     .file-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
     .file-row .file-name { flex: 1; font-size: var(--text-sm); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .file-row .file-size { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
-    .file-remove { width: 24px; height: 24px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: var(--transition); }
-    .file-remove:hover { color: var(--danger); background: rgba(220,38,38,0.1); }
+    .file-row .file-size { font-size: var(--text-xs); color: var(--text-muted); flex-shrink: 0; }
+    .file-remove { width: 36px; height: 36px; border: none; background: transparent; color: var(--text-muted); cursor: pointer; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; transition: var(--transition); flex-shrink: 0; }
+    .file-remove:hover { color: var(--danger); background: var(--danger-muted); }
 
     .extract-controls { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
     .btn-run { height: 48px; font-weight: 700; min-width: 160px; }
     .status-text { font-size: var(--text-xs); color: var(--text-muted); }
-    .btn-sm { padding: var(--space-2) var(--space-4); font-size: var(--text-xs); }
+    .btn-sm { min-height: 36px; padding: var(--space-2) var(--space-4); font-size: var(--text-xs); }
 
-    .spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s ease-in-out infinite; }
+    .spinner { width: 18px; height: 18px; border: 3px solid color-mix(in srgb, var(--on-accent) 30%, transparent); border-radius: 50%; border-top-color: var(--on-accent); animation: spin 1s ease-in-out infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     .results-section { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -731,7 +733,7 @@
     .objek-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
     .objek-table th { background: var(--surface-alt); border-bottom: 1px solid var(--border); text-transform: uppercase; font-size: var(--text-xs); color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em; padding: var(--space-3) var(--space-4); }
     .objek-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
-    .objek-table .alt-row { background: oklch(0% 0 0 / 0.02); }
+    .objek-table .alt-row { background: var(--surface-alt); }
     .text-right { text-align: right; }
     .text-muted { color: var(--text-muted); }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -743,7 +745,7 @@
     :global([data-theme="dark"]) .total-label { color: var(--primary); }
     .empty-cell { text-align: center; color: var(--text-muted); padding: var(--space-8) !important; }
 
-    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; font-size: 10px; font-weight: 700; color: var(--text-muted); }
+    .rank-badge { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; background: var(--surface-alt); border: 1px solid var(--border-strong); border-radius: 4px; font-size: var(--text-xs); font-weight: 700; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
     .dokumen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
     .dokumen-item { display: flex; flex-direction: column; gap: 2px; }
@@ -760,15 +762,16 @@
     .summary-value.accent { color: var(--primary-dark); }
     :global([data-theme="dark"]) .summary-value.accent { color: var(--primary); }
 
-    .badge-success { background: oklch(65% 0.18 150 / 0.1); color: oklch(45% 0.18 150); border: 1px solid oklch(65% 0.18 150 / 0.2); }
-    :global([data-theme="dark"]) .badge-success { color: oklch(75% 0.15 150); }
-    .badge-danger { background: oklch(65% 0.2 25 / 0.1); color: oklch(45% 0.2 25); border: 1px solid oklch(65% 0.2 25 / 0.2); }
-    :global([data-theme="dark"]) .badge-danger { color: oklch(75% 0.15 25); }
-    .badge-amber { background: oklch(75% 0.18 75 / 0.1); color: oklch(55% 0.18 75); border: 1px solid oklch(75% 0.18 75 / 0.2); }
-    :global([data-theme="dark"]) .badge-amber { color: oklch(85% 0.15 75); }
+    .badge-success { background: var(--success-muted); color: var(--success); border: 1px solid var(--success); }
+    .badge-danger { background: var(--danger-muted); color: var(--danger); border: 1px solid var(--danger); }
+    .badge-amber { background: var(--warning-muted); color: var(--warning); border: 1px solid var(--warning); }
 
     .fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
     @media (max-width: 1024px) { .identity-grid { grid-template-columns: 1fr; } }
+
+    @media (max-width: 640px) {
+        .format-select { min-width: 0; width: 100%; }
+    }
 </style>

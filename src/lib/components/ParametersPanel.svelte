@@ -10,6 +10,7 @@
   export let qtyMax: number;
   export let topN: number;
   export let tolerance: number;
+  export let invalidFields: Record<string, boolean> = {};
 </script>
 
 <div class="card parameters-card animate-in">
@@ -22,7 +23,9 @@
       <button
         class="btn btn-outline btn-icon-only"
         on:click={() => (showParameters = !showParameters)}
-        title={showParameters ? "Sembunyikan Parameter" : "Modifikasi Parameter"}
+        title={showParameters ? "Sembunyikan parameter" : "Tampilkan parameter"}
+        aria-label={showParameters ? "Sembunyikan parameter simulasi" : "Tampilkan parameter simulasi"}
+        aria-expanded={showParameters}
       >
         {#if showParameters}
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -38,33 +41,33 @@
       <div class="form-row">
         <div class="form-group">
           <label for="price-min">Harga Satuan Min (Rp)</label>
-          <NumberInput id="price-min" bind:value={priceMin} min={0} />
+          <NumberInput id="price-min" bind:value={priceMin} min={0} invalid={!!invalidFields["price-min"]} />
         </div>
         <div class="form-group">
           <label for="price-max">Harga Satuan Max (Rp)</label>
-          <NumberInput id="price-max" bind:value={priceMax} min={0} />
+          <NumberInput id="price-max" bind:value={priceMax} min={0} invalid={!!invalidFields["price-max"]} />
         </div>
       </div>
       
       <div class="form-row">
         <div class="form-group">
           <label for="discount-min">Potongan Min (Rp)</label>
-          <NumberInput id="discount-min" bind:value={discountMin} min={0} />
+          <NumberInput id="discount-min" bind:value={discountMin} min={0} invalid={!!invalidFields["discount-min"]} />
         </div>
         <div class="form-group">
           <label for="discount-max">Potongan Max (Rp)</label>
-          <NumberInput id="discount-max" bind:value={discountMax} min={0} />
+          <NumberInput id="discount-max" bind:value={discountMax} min={0} invalid={!!invalidFields["discount-max"]} />
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
           <label for="qty-min">Kuantitas Min</label>
-          <NumberInput id="qty-min" bind:value={qtyMin} min={1} />
+          <NumberInput id="qty-min" bind:value={qtyMin} min={1} invalid={!!invalidFields["qty-min"]} />
         </div>
         <div class="form-group">
           <label for="qty-max">Kuantitas Max</label>
-          <NumberInput id="qty-max" bind:value={qtyMax} min={1} />
+          <NumberInput id="qty-max" bind:value={qtyMax} min={1} invalid={!!invalidFields["qty-max"]} />
         </div>
       </div>
 
@@ -87,10 +90,6 @@
     background: var(--surface);
     padding: 0;
     overflow: hidden;
-  }
-
-  .card-title {
-    font-size: var(--text-xs);
   }
 
   .parameters-grid {
